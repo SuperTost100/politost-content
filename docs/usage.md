@@ -21,7 +21,7 @@ Set a secret first, then pack with `--encrypt`:
 
 ```bash
 export PTSB_MASTER_SECRET="<32 or more random characters>"
-ptsb-pack pack examples/moto-rettilineo --out moto-rettilineo.ptsb --encrypt
+ptsb-pack pack examples/moto-rettilineo --out moto-rettilineo-encrypted.ptsb --encrypt
 ```
 
 | Variable             | Required                   | What it does                                                                        |
