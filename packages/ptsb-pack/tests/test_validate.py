@@ -269,6 +269,21 @@ def test_rejects_frontmatter_that_swallows_content(tmp_path: Path, name: str) ->
         load_smartbook_config(tmp_path)
 
 
+@pytest.mark.parametrize("space", ["\ufeff", "\u00a0"])
+def test_rejects_swallowing_frontmatter_whose_opening_ends_in_js_whitespace(tmp_path: Path, space: str) -> None:
+    # content-core reads "---" followed by any JavaScript whitespace as the opening line, U+FEFF included.
+    chapter = f"---{space}\nchapter: 1\ntitle: T\n---x\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n"
+    _write_bundle(tmp_path, chapter_md=chapter)
+    with pytest.raises(ValueError, match="frontmatter non si chiude"):
+        load_smartbook_config(tmp_path)
+
+
+def test_a_python_only_space_does_not_open_a_frontmatter(tmp_path: Path) -> None:
+    # Python's \s also matches U+001C, which content-core does not read as a space: no frontmatter, so it stays valid.
+    _write_bundle(tmp_path, chapter_md="---\x1c\nchapter: 1\n---x\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n")
+    load_smartbook_config(tmp_path)
+
+
 def test_accepts_closed_frontmatter_before_a_rule(tmp_path: Path) -> None:
     _write_bundle(tmp_path, chapter_md="---\nchapter: 1\ntitle: T\n---\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n")
     load_smartbook_config(tmp_path)

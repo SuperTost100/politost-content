@@ -25,7 +25,9 @@ MAX_BOOK_ASSETS_BYTES = 20 * 1024 * 1024
 # Same pattern as TOOL_MARKUP in content-core's validateChapter.ts.
 # Same as FRONTMATTER_BLOCK and frontmatterSwallowsContent in content-core's parser.ts: a frontmatter holding a
 # paragraph heading or a ::: block was closed by a later --- rule, and the reader would drop the text before it.
-FRONTMATTER_BLOCK = re.compile(r"---[^\S\n]*\n(?:[\s\S]*?\n)??---[^\S\n]*(?:\n+|$)")
+# JS_SPACE is JavaScript's [^\S\n]: Python's \s lacks U+FEFF and adds U+001C-U+001F and U+0085.
+JS_SPACE = "[\t\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]"
+FRONTMATTER_BLOCK = re.compile(rf"---{JS_SPACE}*\n(?:[\s\S]*?\n)??---{JS_SPACE}*(?:\n+|$)")
 CONTENT_LINE = re.compile(r"^(?:## p\d+ \||:::)", re.MULTILINE)
 TOOL_MARKUP = re.compile(
     r"</?(?:markdown|invoke|parameter|function_calls|antml:[\w-]+|tool_use|tool_result)(?=[\s/>])[^<>]*>", re.IGNORECASE
