@@ -87,7 +87,7 @@ pip install -e packages/ptsb-pack
 ptsb-pack validate examples/moto-rettilineo
 ```
 
-Then pack it as in the example at the top. `pack` refuses any book the reader would refuse, so a package it writes opens in the reader, and `pack --encrypt` writes one for the PoliTost platform. From TypeScript, `readPtsb` reads the same file and throws when the book is invalid:
+Then pack it as in the example at the top, or with `pack --encrypt` for the PoliTost platform. `pack` checks the book's structure, its images and leftover generator markup, but not its LaTeX, references, boxes or exercises, so run content-core's `validateBundle` on a book before you ship it, or pack it with `packBook`. From TypeScript, `readPtsb` reads the same file and throws when the book is invalid:
 
 ```ts
 import { readFileSync } from 'node:fs';

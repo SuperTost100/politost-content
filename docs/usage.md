@@ -13,7 +13,9 @@ ptsb-pack pack examples/moto-rettilineo --out moto-rettilineo.ptsb
 ptsb-pack inspect moto-rettilineo.ptsb
 ```
 
-`pack` refuses any book the reader would refuse, so a package it writes opens in the reader. The [ptsb-pack README](../packages/ptsb-pack/README.md) lists the commands (in Italian).
+`pack` checks the book's structure, its images and leftover generator markup. It does not check LaTeX, references, boxes or exercises, so a package it writes can still be refused by the reader: run content-core's `validateBundle` on the book before you ship it, or pack it with `packBook`. The [ptsb-pack README](../packages/ptsb-pack/README.md) lists the commands (in Italian).
+
+Without `--access`, the package keeps the `access` that `smartbook.json` declares, or `public` when it declares none.
 
 ## Encrypt for the PoliTost platform
 
@@ -24,9 +26,9 @@ export PTSB_MASTER_SECRET="<32 or more random characters>"
 ptsb-pack pack examples/moto-rettilineo --out moto-rettilineo-encrypted.ptsb --encrypt
 ```
 
-| Variable             | Required                   | What it does                                                                        |
-| -------------------- | -------------------------- | ----------------------------------------------------------------------------------- |
-| `PTSB_MASTER_SECRET` | Only with `pack --encrypt` | Secret that wraps the book key. `--master-secret @env:NAME` reads another variable. |
+| Variable             | Required                   | What it does                                                                                                                                                                             |
+| -------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PTSB_MASTER_SECRET` | Only with `pack --encrypt` | Secret that wraps the book key, at least 32 characters. `--master-secret @env:NAME` reads another variable instead, and `pack` stops with an error when that variable is unset or empty. |
 
 An encrypted package has `access` set to `licensed`. content-core detects encrypted packages and refuses to open them, because decrypting needs the platform.
 
