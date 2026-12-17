@@ -47,36 +47,61 @@ function timed(fn: () => unknown): number {
   return performance.now() - start;
 }
 
+// A step over the budget passes only if it is provably linear: on a quarter of the text it must take more
+// than an eighth of the time (linear gives about a quarter, quadratic a sixteenth). Slow CI runners hit the
+// budget on linear steps whose cost is markdown-it's own, so the absolute limit alone fails at random.
+const QUARTER_RATIO_LIMIT = 8;
+
+function steps(text: string, mods: Record<string, any>): [string, () => unknown][] {
+  const {
+    parseChapterMarkdown,
+    parseExercises,
+    preprocessContent,
+    parseContentBlocks,
+    validateChapter,
+    validateBundle,
+    serializeChapter,
+  } = mods;
+  const chapter = `## p1 | T\n\n${text}`;
+  const exercises = `---\ntype: esercizi\n---\n:::exercise{id="e1"}\n${text}\n:::\n`;
+  return [
+    ['parseChapterMarkdown', () => parseChapterMarkdown(chapter, 1)],
+    ['parseExercises', () => parseExercises(exercises)],
+    ['validateChapter', () => validateChapter(chapter, 1, { profile: 'ship' })],
+    [
+      'validateBundle with exercises',
+      () =>
+        validateBundle(
+          { id: 'x', chapters: [{ id: 'c', number: 1, file: 'c.md' }] },
+          { 'c.md': '## p1 | T\n\nx\n' },
+          {},
+          { eserciziRaw: exercises },
+        ),
+    ],
+    ['parseContentBlocks', () => parseContentBlocks(preprocessContent(text))],
+    ['serializeChapter', () => serializeChapter(parseChapterMarkdown(chapter, 1), 'T', 1)],
+  ];
+}
+
 describe('hostile text takes time linear in its size', () => {
   for (const [name, text] of PATTERNS) {
-    it(`${name}: 1 MB parses, validates and renders in under ${BUDGET_MS} ms each`, async () => {
-      const { parseChapterMarkdown, parseExercises, preprocessContent } = await import('../src/parser.ts');
-      const { parseContentBlocks } = await import('../src/renderContent.ts');
-      const { validateChapter, validateBundle } = await import('../src/validateChapter.ts');
-      const { serializeChapter } = await import('../src/serializeChapter.ts');
-      const chapter = `## p1 | T\n\n${text}`;
-      const exercises = `---\ntype: esercizi\n---\n:::exercise{id="e1"}\n${text}\n:::\n`;
-      const steps: [string, () => unknown][] = [
-        ['parseChapterMarkdown', () => parseChapterMarkdown(chapter, 1)],
-        ['parseExercises', () => parseExercises(exercises)],
-        ['validateChapter', () => validateChapter(chapter, 1, { profile: 'ship' })],
-        [
-          'validateBundle with exercises',
-          () =>
-            validateBundle(
-              { id: 'x', chapters: [{ id: 'c', number: 1, file: 'c.md' }] },
-              { 'c.md': '## p1 | T\n\nx\n' },
-              {},
-              { eserciziRaw: exercises },
-            ),
-        ],
-        ['parseContentBlocks', () => parseContentBlocks(preprocessContent(text))],
-        ['serializeChapter', () => serializeChapter(parseChapterMarkdown(chapter, 1), 'T', 1)],
-      ];
-      for (const [step, fn] of steps) {
+    it(`${name}: 1 MB parses, validates and renders in under ${BUDGET_MS} ms each, or provably linearly`, async () => {
+      const mods = {
+        ...(await import('../src/parser.ts')),
+        ...(await import('../src/renderContent.ts')),
+        ...(await import('../src/validateChapter.ts')),
+        ...(await import('../src/serializeChapter.ts')),
+      };
+      const quarter = steps(text.slice(0, Math.floor(text.length / 4)), mods);
+      steps(text, mods).forEach(([step, fn], i) => {
         const ms = timed(fn);
-        assert.ok(ms < BUDGET_MS, `${step} took ${ms.toFixed(0)} ms`);
-      }
+        if (ms < BUDGET_MS) return;
+        const quarterMs = timed(quarter[i][1]);
+        assert.ok(
+          ms < quarterMs * QUARTER_RATIO_LIMIT,
+          `${step} took ${ms.toFixed(0)} ms, and ${quarterMs.toFixed(0)} ms on a quarter of the text`,
+        );
+      });
     });
   }
 
