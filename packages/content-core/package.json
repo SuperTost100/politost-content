@@ -20,16 +20,16 @@
     "test:corpus": "tsx tests/corpus/trustedMath.corpus.ts"
   },
   "dependencies": {
-    "dompurify": "^3.5.0",
-    "fflate": "^0.8.3",
+    "dompurify": "^3.5.1",
+    "fflate": "^0.8.4",
     "katex": "^0.19.1",
-    "markdown-it": "^15.0.3"
+    "markdown-it": "^15.1.0"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
     "@types/markdown-it": "^14.2.0",
-    "jsdom": "^31.0.1",
-    "tsx": "^4.22.4",
-    "typescript": "~6.0.2"
+    "jsdom": "^31.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "~7.0.2"
   }
 }
