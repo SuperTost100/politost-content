@@ -299,6 +299,12 @@ def test_a_unicode_line_separator_does_not_start_a_frontmatter_line(tmp_path: Pa
     load_smartbook_config(tmp_path)
 
 
+def test_a_non_ascii_digit_is_not_a_paragraph_heading(tmp_path: Path) -> None:
+    # content-core's JavaScript \d matches only 0-9, so it accepts this frontmatter line.
+    _write_bundle(tmp_path, chapter_md="---\nchapter: 1\ntitle: T\n## p\u0661 | nota\n---\n\n## p1 | Uno\n\nTesto.\n")
+    load_smartbook_config(tmp_path)
+
+
 def test_accepts_closed_frontmatter_before_a_rule(tmp_path: Path) -> None:
     _write_bundle(tmp_path, chapter_md="---\nchapter: 1\ntitle: T\n---\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n")
     load_smartbook_config(tmp_path)
