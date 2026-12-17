@@ -135,6 +135,8 @@ function findRefs(text: string): FoundRef[] {
   return found;
 }
 
+/** What a line must start with for FENCE_RE to match there. */
+const FENCE_START = /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*(?:`{3}|~{3})/;
 /**
  * A fenced code block (also inside quotes and list items) from its opening line to its closing fence, or to the end
  * of the text. Tried at the start of each line.
@@ -151,34 +153,35 @@ const FENCE_RE =
 function codeSpans(text: string): [number, number][] {
   const spans: [number, number][] = [];
   const fence = new RegExp(FENCE_RE.source, 'my');
-  let lineStart = 0;
-  // The next backtick, found once for all the lines before it.
-  let tick = text.indexOf('`');
-  while (lineStart < text.length) {
-    fence.lastIndex = lineStart;
-    const block = fence.exec(text);
-    if (block) {
-      const end = lineStart + block[0].length;
-      spans.push([lineStart, end]);
-      const next = text.indexOf('\n', end);
-      lineStart = next === -1 ? text.length : next + 1;
-      continue;
+  // One split instead of an indexOf per line: under Node 22 the optimized per-line indexOf grew with the whole text.
+  const lines = text.split('\n');
+  let offset = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (FENCE_START.test(lines[i])) {
+      fence.lastIndex = offset;
+      const block = fence.exec(text);
+      if (block) {
+        const end = offset + block[0].length;
+        spans.push([offset, end]);
+        // Skip to the line the fence ends on.
+        while (offset + lines[i].length < end) offset += lines[i++].length + 1;
+        offset += lines[i].length + 1;
+        continue;
+      }
     }
-    const nl = text.indexOf('\n', lineStart);
-    const lineEnd = nl === -1 ? text.length : nl;
-    if (tick !== -1 && tick < lineStart) tick = text.indexOf('`', lineStart);
-    if (tick !== -1 && tick < lineEnd) inlineCodeSpans(text, tick, lineEnd, spans);
-    lineStart = lineEnd + 1;
+    if (lines[i].includes('`')) inlineCodeSpans(lines[i], offset, spans);
+    offset += lines[i].length + 1;
   }
   return spans;
 }
 
-function inlineCodeSpans(text: string, from: number, to: number, spans: [number, number][]): void {
+/** Inline code spans of one line; `offset` is where the line starts in the text. */
+function inlineCodeSpans(line: string, offset: number, spans: [number, number][]): void {
   const runs: { start: number; len: number }[] = [];
-  for (let i = text.indexOf('`', from); i !== -1 && i < to; i = text.indexOf('`', i)) {
+  for (let i = line.indexOf('`'); i !== -1; i = line.indexOf('`', i)) {
     const start = i;
-    while (i < to && text[i] === '`') i++;
-    runs.push({ start, len: i - start });
+    while (line[i] === '`') i++;
+    runs.push({ start: offset + start, len: i - start });
   }
   if (runs.length < 2) return;
   // Run indexes by length, each with a cursor that only moves forward.
