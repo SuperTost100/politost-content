@@ -275,6 +275,27 @@ export interface PackedBook {
   bundle: PtsbBundle;
 }
 
+/** The files of a book besides smartbook.json, its chapters and its assets, as parsePtsbEntries reads them. */
+const OPTIONAL_BOOK_FILES = new Set(['esercizi.md', 'esami.md', 'ide.json', 'grafici.json']);
+
+/**
+ * Paths in `files` that the reader never reads, such as notes or editor files left in a book folder.
+ * `ptsb.json` is allowed because packBook replaces it.
+ */
+function unreadPaths(files: Record<string, Uint8Array>, config: SmartbookConfig): string[] {
+  const chapters = new Set(config.chapters.map((ch) => `chapters/${ch.file}`));
+  return Object.keys(files)
+    .filter(
+      (path) =>
+        path !== 'smartbook.json' &&
+        path !== 'ptsb.json' &&
+        !OPTIONAL_BOOK_FILES.has(path) &&
+        !chapters.has(path) &&
+        !isValidAssetPath(path),
+    )
+    .sort();
+}
+
 // ZIP stores local time, and fflate reads it with local getters. A date built from local
 // components therefore gives the same bytes in every time zone.
 const ZIP_MTIME = new Date(1980, 0, 1, 0, 0, 0);
@@ -282,12 +303,17 @@ const ZIP_MTIME = new Date(1980, 0, 1, 0, 0, 0);
 /**
  * Pack a book folder into a plain `.ptsb`. `files` maps paths relative to the book folder
  * (`smartbook.json`, `chapters/01-x.md`, `assets/fig.png`) to their bytes. A `ptsb.json` in
- * `files` is replaced. Throws when the reader would refuse the result: invalid bundle, or a
- * package over `limits`. With the same files and `createdAt`, the bytes are identical.
+ * `files` is replaced. Throws when the reader would refuse the result (invalid bundle, or a
+ * package over `limits`) and when `files` holds a path the reader never reads, so notes left in a
+ * book folder are not published. With the same files and `createdAt`, the bytes are identical.
  */
 export function packBook(files: Record<string, Uint8Array>, options: PackBookOptions = {}): PackedBook {
   const limits = options.limits ?? PTSB_ZIP_LIMITS;
   const bundle = parsePtsbEntries(files);
+  const unread = unreadPaths(files, bundle.config);
+  if (unread.length) {
+    throw new Error(`File non previsti nel libro: ${unread.join(', ')}. Il pacchetto contiene solo i file che il lettore legge.`);
+  }
   const manifest: PtsbManifest = {
     formatVersion: 1,
     packageType: 'smartbook',

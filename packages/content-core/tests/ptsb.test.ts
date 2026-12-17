@@ -169,6 +169,24 @@ describe('packBook', () => {
     assert.throws(() => packBook(files({ 'smartbook.json': '{"id":"Bad Id"}' })), /ID smartbook non valido/);
   });
 
+  it('refuses files the reader does not read, so notes in a book folder are not published', () => {
+    for (const path of ['notes/private-draft.txt', '.DS_Store', 'assets/notes.txt', 'chapters/02-bozza.md', 'README.md']) {
+      assert.throws(() => packBook(files({ [path]: 'x' })), new RegExp(`File non previsti nel libro: ${path.replace('.', '\\.')}`), path);
+    }
+  });
+
+  it('packs every file the reader reads', () => {
+    const extra = {
+      'esercizi.md': '---\ntype: esercizi\n---\n',
+      'esami.md': '---\ntype: esami\n---\n',
+      'ide.json': '[]',
+      'grafici.json': '[]',
+      'assets/fig.png': 'png',
+    };
+    const entries = safeUnzip(packBook(files(extra)).bytes, PTSB_ZIP_LIMITS);
+    assert.deepEqual(Object.keys(entries).sort(), ['assets/fig.png', 'chapters/01-uno.md', 'esami.md', 'esercizi.md', 'grafici.json', 'ide.json', 'ptsb.json', 'smartbook.json']);
+  });
+
   it('refuses a package over the limits', () => {
     const limits = { ...PTSB_ZIP_LIMITS, maxFiles: 2 };
     assert.throws(() => packBook(files(), { limits }), /Troppi file/);
