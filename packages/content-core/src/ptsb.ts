@@ -65,7 +65,24 @@ function readU16(data: Uint8Array, offset: number): number {
 }
 
 /** Scan the ZIP central directory without decompressing, to enforce the limits up front. */
-function scanZipLimits(data: Uint8Array, limits: ZipLimits): void {
+let crcTable: Uint32Array | undefined;
+
+function crc32(bytes: Uint8Array): number {
+  if (!crcTable) {
+    crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      crcTable[n] = c >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** Checks the central directory against the limits and returns each entry's CRC-32, by name. */
+function scanZipLimits(data: Uint8Array, limits: ZipLimits): Map<string, number> {
   if (data.length < 22) {
     throw new Error('Archivio ZIP non valido');
   }
@@ -103,6 +120,7 @@ function scanZipLimits(data: Uint8Array, limits: ZipLimits): void {
     throw new Error('Archivio ZIP corrotto: dimensione directory centrale non valida');
   }
   let totalUncompressed = 0;
+  const crcs = new Map<string, number>();
 
   for (let i = 0; i < totalEntries; i++) {
     if (offset + 46 > directoryEnd) {
@@ -113,6 +131,7 @@ function scanZipLimits(data: Uint8Array, limits: ZipLimits): void {
     }
 
     const compression = readU16(data, offset + 10);
+    const crc = readU32(data, offset + 16);
     const compressedSize = readU32(data, offset + 20);
     const uncompressedSize = readU32(data, offset + 24);
     const nameLen = readU16(data, offset + 28);
@@ -140,11 +159,13 @@ function scanZipLimits(data: Uint8Array, limits: ZipLimits): void {
       throw new Error('Archivio troppo grande (limite decompressione superato)');
     }
 
+    crcs.set(name, crc);
     offset = nameEnd + extraLen + commentLen;
   }
   if (offset !== directoryEnd) {
     throw new Error('Archivio ZIP corrotto: numero di file non valido');
   }
+  return crcs;
 }
 
 /** Unzip with size, count and path checks. The sizes in the directory are checked again after extraction. */
@@ -153,7 +174,7 @@ export function safeUnzip(data: Uint8Array, limits: ZipLimits = PTSB_ZIP_LIMITS)
     throw new Error(`File troppo grande (max ${limits.maxCompressedBytes / (1024 * 1024)} MB)`);
   }
 
-  scanZipLimits(data, limits);
+  const crcs = scanZipLimits(data, limits);
 
   const entries = unzipSync(data) as Record<string, Uint8Array>;
 
@@ -163,6 +184,10 @@ export function safeUnzip(data: Uint8Array, limits: ZipLimits = PTSB_ZIP_LIMITS)
       throw new Error(`File troppo grande dopo estrazione: ${path}`);
     }
     total += content.length;
+    // fflate does not check CRCs, so a truncated or damaged entry would otherwise come back as valid bytes.
+    if (crcs.get(path) !== crc32(content)) {
+      throw new Error(`Archivio ZIP corrotto: ${path} non corrisponde al suo checksum`);
+    }
   }
   if (total > limits.maxTotalUncompressed) {
     throw new Error('Archivio troppo grande (limite decompressione superato)');

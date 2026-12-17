@@ -121,6 +121,20 @@ describe('safeUnzip', () => {
     assert.throws(() => safeUnzip(bytes), /numero di file/);
   });
 
+  it('rejects an entry whose bytes do not match its checksum', () => {
+    // Incompressible bytes, so the entry is a stored DEFLATE block longer than the 50 bytes the directory declares.
+    let seed = 1;
+    const data = Uint8Array.from({ length: 100 }, () => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24);
+    const bytes = zipSync({ 'assets/a.png': [data, { level: 6 }] });
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    view.setUint32(22, 50, true);
+    for (let i = bytes.length - 22; i >= 0; i--) {
+      if (view.getUint32(i, true) === 0x02014b50) view.setUint32(i + 24, 50, true);
+    }
+    assert.throws(() => safeUnzip(bytes), /corrott/);
+    assert.deepEqual(Object.keys(safeUnzip(zipSync({ 'assets/a.png': [data, { level: 6 }] }))), ['assets/a.png']);
+  });
+
   it('rejects path traversal', () => {
     assert.throws(() => safeUnzip(pack({ '../evil.md': 'x' })), /Percorso non consentito/);
   });
