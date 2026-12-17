@@ -75,6 +75,13 @@ describe('parseChapterMarkdown', () => {
     assert.match(extractImageRefs(processed)[0].alt, /\}/);
   });
 
+  it('leaves an unclosed image as text and keeps the theorem after it whole', () => {
+    const raw = '## p1 | T\n\n:::image{src="assets/a.png" alt="A"}\n\n:::theorem{id="1.1"}\nEnunciato.\n:::\n';
+    const content = parseChapterMarkdown(raw, 1).paragraphs[0].content;
+    assert.doesNotMatch(content, /<!--IMAGE:/);
+    assert.match(content, /^:::theorem\{id="1.1"\}\nEnunciato\.\n:::$/m);
+  });
+
   it('keeps an image block that has no alt', () => {
     const raw = ':::image{src="assets/x.png"}\n:::\n';
     assert.match(processImageBlocks(raw), /:::image\{src="assets\/x.png"\}/);

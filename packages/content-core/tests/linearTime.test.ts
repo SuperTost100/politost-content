@@ -1,0 +1,82 @@
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+
+// A book file is untrusted input: an opening that never closes must not make each opening scan to the end
+// of the text, which made a 1 KB package hold the reader for minutes.
+before(() => {
+  const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>');
+  (globalThis as { window: unknown }).window = dom.window;
+});
+
+const SIZE = 1024 * 1024;
+const BUDGET_MS = 1000;
+
+function repeat(unit: string): string {
+  return unit.repeat(Math.ceil(SIZE / unit.length));
+}
+
+function growingBacktickRuns(): string {
+  let text = '';
+  for (let n = 1; text.length < SIZE; n++) text += `${'`'.repeat(n)}a`;
+  return text;
+}
+
+const PATTERNS: [string, string][] = [
+  ['an image block that never closes, one per line', repeat(':::image{\n')],
+  ['image openings on one line', repeat(':::image{ ')],
+  ['an image marker that never closes', repeat('<!--IMAGE:{"a ')],
+  ['formula openings on separate lines', repeat(':::formula{}\n')],
+  ['formula openings on one line', repeat(':::formula{ ')],
+  ['exercise openings', repeat(':::exercise{\n')],
+  ['a ref link label that never closes', repeat('a [ ')],
+  ['a markdown image that never closes', repeat('![ ')],
+  ['display math that never closes', repeat('a \\[ ')],
+  ['inline math that never closes', repeat('a \\( ')],
+  ['a [[link: that never closes', repeat('[[link:a ')],
+  ['a [[link: label that never closes', repeat('[[link:a|b ')],
+  ['generator markup that never closes', repeat('<invoke ')],
+  ['one long backtick run', repeat('`')],
+  ['backtick runs of growing length', growingBacktickRuns()],
+  ['one long tilde run', repeat('~')],
+];
+
+function timed(fn: () => unknown): number {
+  const start = performance.now();
+  fn();
+  return performance.now() - start;
+}
+
+describe('hostile text takes time linear in its size', () => {
+  for (const [name, text] of PATTERNS) {
+    it(`${name}: 1 MB parses, validates and renders in under ${BUDGET_MS} ms each`, async () => {
+      const { parseChapterMarkdown, parseExercises, preprocessContent } = await import('../src/parser.ts');
+      const { parseContentBlocks } = await import('../src/renderContent.ts');
+      const { validateChapter, validateBundle } = await import('../src/validateChapter.ts');
+      const { serializeChapter } = await import('../src/serializeChapter.ts');
+      const chapter = `## p1 | T\n\n${text}`;
+      const exercises = `---\ntype: esercizi\n---\n:::exercise{id="e1"}\n${text}\n:::\n`;
+      const steps: [string, () => unknown][] = [
+        ['parseChapterMarkdown', () => parseChapterMarkdown(chapter, 1)],
+        ['parseExercises', () => parseExercises(exercises)],
+        ['validateChapter', () => validateChapter(chapter, 1, { profile: 'ship' })],
+        [
+          'validateBundle with exercises',
+          () =>
+            validateBundle(
+              { id: 'x', chapters: [{ id: 'c', number: 1, file: 'c.md' }] },
+              { 'c.md': '## p1 | T\n\nx\n' },
+              {},
+              { eserciziRaw: exercises },
+            ),
+        ],
+        ['parseContentBlocks', () => parseContentBlocks(preprocessContent(text))],
+        ['serializeChapter', () => serializeChapter(parseChapterMarkdown(chapter, 1), 'T', 1)],
+      ];
+      for (const [step, fn] of steps) {
+        const ms = timed(fn);
+        assert.ok(ms < BUDGET_MS, `${step} took ${ms.toFixed(0)} ms`);
+      }
+    });
+  }
+});
