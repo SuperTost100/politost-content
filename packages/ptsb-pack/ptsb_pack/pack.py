@@ -14,6 +14,9 @@ from ptsb_pack.crypto import build_encrypted_container
 from ptsb_pack.validate import allowed_bundle_files, load_smartbook_config
 
 Access = Literal["public", "licensed"]
+ACCESS_VALUES = ("public", "licensed")
+# The secret length the docs ask for.
+MIN_SECRET_CHARS = 32
 
 # content-core's PTSB_ZIP_LIMITS: the reader refuses archives over these.
 MAX_ZIP_FILES = 200
@@ -39,8 +42,17 @@ def _read_member(bundle_dir: Path, rel: str) -> bytes:
     return data
 
 
-def build_inner_zip(bundle_dir: Path, *, access: Access) -> bytes:
-    config = load_smartbook_config(bundle_dir)
+def _resolve_access(config: dict, access: Access | None) -> Access:
+    """The flag wins, then the book's own access, then public, as in content-core's packBook."""
+    value = access if access is not None else config.get("access", "public")
+    if value not in ACCESS_VALUES:
+        raise ValueError(f"access non valido: {value!r} (usa public o licensed)")
+    return value
+
+
+def build_inner_zip(bundle_dir: Path, *, access: Access, config: dict | None = None) -> bytes:
+    if config is None:
+        config = load_smartbook_config(bundle_dir)
     packed_config = {**config, "access": access}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -57,7 +69,7 @@ def build_inner_zip(bundle_dir: Path, *, access: Access) -> bytes:
         if len(config_json) > MAX_ZIP_FILE_BYTES:
             raise ValueError(f"smartbook.json troppo grande ({len(config_json)} byte, max {MAX_ZIP_FILE_BYTES})")
         zf.writestr("smartbook.json", config_json)
-        files = allowed_bundle_files(bundle_dir)
+        files = allowed_bundle_files(bundle_dir, config)
         # ptsb.json and smartbook.json are written above; smartbook.json is also in files.
         if len(files) + 1 > MAX_ZIP_FILES:
             raise ValueError(f"Troppi file nel pacchetto ({len(files) + 1}, max {MAX_ZIP_FILES})")
@@ -71,9 +83,9 @@ def build_inner_zip(bundle_dir: Path, *, access: Access) -> bytes:
     return data
 
 
-def pack_plain(bundle_dir: Path, *, access: Access = "public") -> bytes:
-    load_smartbook_config(bundle_dir)
-    return build_inner_zip(bundle_dir, access=access)
+def pack_plain(bundle_dir: Path, *, access: Access | None = None) -> bytes:
+    config = load_smartbook_config(bundle_dir)
+    return build_inner_zip(bundle_dir, access=_resolve_access(config, access), config=config)
 
 
 def pack_encrypted(
@@ -84,8 +96,11 @@ def pack_encrypted(
 ) -> bytes:
     if not master_secret:
         raise ValueError("master_secret richiesto per pacchetti cifrati")
+    if len(master_secret) < MIN_SECRET_CHARS:
+        raise ValueError(f"master_secret troppo corto: servono almeno {MIN_SECRET_CHARS} caratteri")
     config = load_smartbook_config(bundle_dir)
-    zip_bytes = build_inner_zip(bundle_dir, access=access)
+    access = _resolve_access(config, access)
+    zip_bytes = build_inner_zip(bundle_dir, access=access, config=config)
     header = {
         "id": config["id"],
         "title": config.get("title", config["id"]),
@@ -101,7 +116,7 @@ def pack_to_file(
     *,
     encrypt: bool = False,
     master_secret: str | None = None,
-    access: Access = "public",
+    access: Access | None = None,
 ) -> Path:
     if encrypt:
         data = pack_encrypted(bundle_dir, master_secret=master_secret or "", access=access)

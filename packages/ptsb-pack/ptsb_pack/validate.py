@@ -7,7 +7,6 @@ import re
 from pathlib import Path
 
 ID_RE = re.compile(r"^[a-z0-9-]+$")
-SKIP_FILES = {"LOADER_SNIPPET.txt", "ptsb.json"}
 OPTIONAL_FILES = {"esercizi.md", "esami.md", "ide.json", "grafici.json"}
 PARA_HEADER = re.compile(r"^## p\d+ \| ", re.M)
 MD_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
@@ -25,7 +24,7 @@ MAX_ASSET_BYTES = 2 * 1024 * 1024
 MAX_BOOK_ASSETS_BYTES = 20 * 1024 * 1024
 # Same pattern as TOOL_MARKUP in content-core's validateChapter.ts.
 TOOL_MARKUP = re.compile(
-    r"</?(?:markdown|invoke|parameter|function_calls|antml:[\w-]+|tool_use|tool_result)(?=[\s/>])[^>]*>", re.I
+    r"</?(?:markdown|invoke|parameter|function_calls|antml:[\w-]+|tool_use|tool_result)(?=[\s/>])[^<>]*>", re.I
 )
 
 
@@ -206,8 +205,10 @@ def load_smartbook_config(bundle_dir: Path) -> dict:
     return config
 
 
-def allowed_bundle_files(bundle_dir: Path) -> list[str]:
-    config = load_smartbook_config(bundle_dir)
+def allowed_bundle_files(bundle_dir: Path, config: dict | None = None) -> list[str]:
+    """The files the reader reads. Pass the config from load_smartbook_config to skip a second check."""
+    if config is None:
+        config = load_smartbook_config(bundle_dir)
     files = ["smartbook.json"]
     for ch in config["chapters"]:
         files.append(f"chapters/{Path(ch['file']).as_posix()}")
@@ -218,17 +219,3 @@ def allowed_bundle_files(bundle_dir: Path) -> list[str]:
     files.extend(_required_assets(bundle_dir, _markdown_files(bundle_dir, chapters)))
     return files
 
-
-def list_bundle_files(bundle_dir: Path) -> list[str]:
-    files: list[str] = []
-    root = bundle_dir.resolve()
-    for path in sorted(bundle_dir.rglob("*")):
-        if not path.is_file() or path.name in SKIP_FILES:
-            continue
-        if path.is_symlink():
-            raise ValueError(f"symlink non consentito: {path.name}")
-        resolved = path.resolve()
-        if not resolved.is_relative_to(root):
-            raise ValueError(f"percorso fuori dal bundle: {path.name}")
-        files.append(str(resolved.relative_to(root)).replace("\\", "/"))
-    return files

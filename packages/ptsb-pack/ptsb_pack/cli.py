@@ -24,11 +24,16 @@ def main() -> None:
     p_pack.add_argument("dir", type=Path)
     p_pack.add_argument("--out", "-o", type=Path, required=True)
     p_pack.add_argument("--encrypt", action="store_true")
-    p_pack.add_argument("--access", choices=["public", "licensed"], default="public")
+    p_pack.add_argument(
+        "--access",
+        choices=["public", "licensed"],
+        default=None,
+        help="Sostituisce access di smartbook.json (default: quello del libro, altrimenti public)",
+    )
     p_pack.add_argument(
         "--master-secret",
         default=None,
-        help="Secret DRM (o @env:PTSB_MASTER_SECRET)",
+        help="Secret DRM, o @env:NOME per leggerlo da una variabile (default: $PTSB_MASTER_SECRET)",
     )
 
     p_ins = sub.add_parser("inspect", help="Ispeziona .ptsb")
@@ -42,10 +47,14 @@ def main() -> None:
             print(json.dumps({"valid": True, "id": config["id"], "title": config.get("title")}, indent=2))
         elif args.command == "pack":
             secret = args.master_secret
-            if secret and secret.startswith("@env:"):
-                secret = os.environ.get(secret[5:], "")
-            if args.encrypt and not secret:
-                secret = os.environ.get("PTSB_MASTER_SECRET", "")
+            if secret is None:
+                secret = os.environ.get("PTSB_MASTER_SECRET", "") if args.encrypt else None
+            elif secret.startswith("@env:"):
+                name = secret[5:]
+                secret = os.environ.get(name, "")
+                if not secret:
+                    # No fallback: another variable may hold a different key.
+                    raise ValueError(f"variabile {name} non impostata o vuota")
             access = "licensed" if args.encrypt else args.access
             pack_to_file(
                 args.dir,
