@@ -7,11 +7,12 @@ import sys
 from pathlib import Path
 
 import pytest
+from cryptography.exceptions import InvalidTag
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ptsb_pack.crypto import unwrap_cek, wrap_cek  # noqa: E402
+from ptsb_pack.crypto import unwrap_cek, wrap_cek
 
 
 @pytest.fixture
@@ -34,10 +35,10 @@ def test_per_book_wrap_keys_are_isolated(master_secret: str) -> None:
     assert unwrap_cek(master_secret, iv_a, key_a, "book-a") == cek
     assert unwrap_cek(master_secret, iv_b, key_b, "book-b") == cek
 
-    with pytest.raises(Exception):
+    with pytest.raises(InvalidTag):
         unwrap_cek(master_secret, iv_a, key_a, "book-b")
 
-    with pytest.raises(Exception):
+    with pytest.raises(InvalidTag):
         unwrap_cek(master_secret, iv_b, key_b, "book-a")
 
 
@@ -59,5 +60,5 @@ def test_header_is_authenticated(master_secret: str) -> None:
     )
     assert unwrap_and_decrypt(blob, master_secret) == b"PK\x03\x04zip"
     flipped = blob.replace(b"licensed", b"publicxx")
-    with pytest.raises(Exception):
+    with pytest.raises(InvalidTag):
         unwrap_and_decrypt(flipped, master_secret)

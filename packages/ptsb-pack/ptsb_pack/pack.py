@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -61,7 +61,7 @@ def build_inner_zip(bundle_dir: Path, *, access: Access, config: dict | None = N
             "packageType": "smartbook",
             "encrypted": False,
             "access": access,
-            "createdAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "createdAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "producer": f"ptsb-pack/{__version__}",
         }
         zf.writestr("ptsb.json", json.dumps(ptsb_manifest, indent=2))

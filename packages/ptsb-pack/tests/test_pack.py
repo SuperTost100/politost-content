@@ -15,8 +15,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ptsb_pack.inspect import inspect_file  # noqa: E402
-from ptsb_pack.pack import MAX_ZIP_FILE_BYTES, MAX_ZIP_FILES, pack_encrypted, pack_plain  # noqa: E402
+from ptsb_pack.inspect import inspect_file
+from ptsb_pack.pack import MAX_ZIP_FILE_BYTES, MAX_ZIP_FILES, pack_encrypted, pack_plain
 
 # Made-up values: these tests never touch a real secret.
 FAKE_SECRET = "fake-secret-for-tests-0123456789abcdef"
@@ -34,6 +34,7 @@ def _cli(*args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     clean = {k: v for k, v in os.environ.items() if not k.startswith("PTSB_")}
     return subprocess.run(
         [sys.executable, "-m", "ptsb_pack.cli", *args],
+        check=False,
         capture_output=True,
         text=True,
         cwd=ROOT,
