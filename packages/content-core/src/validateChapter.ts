@@ -541,6 +541,13 @@ function validateExerciseRefs(
   }
 }
 
+/** Own keys only, so a file named `toString` or `__proto__` is missing, not a function from Object. */
+function chapterText(chapterFiles: Record<string, string>, file: unknown): string | undefined {
+  if (typeof file !== 'string' || !Object.hasOwn(chapterFiles, file)) return undefined;
+  const raw = chapterFiles[file];
+  return typeof raw === 'string' ? raw : undefined;
+}
+
 export interface BundleValidationResult {
   valid: boolean;
   errors: string[];
@@ -584,7 +591,7 @@ export function validateBundle(
 
   const parsedByChapter = new Map<BundleChapter, Chapter>();
   for (const ch of chapters) {
-    const raw = ch && typeof ch === 'object' ? chapterFiles[ch.file] : undefined;
+    const raw = ch && typeof ch === 'object' ? chapterText(chapterFiles, ch.file) : undefined;
     if (raw !== undefined) parsedByChapter.set(ch, parseChapterMarkdown(raw, ch.number));
   }
   const parsedChapters = [...parsedByChapter.values()];
@@ -596,7 +603,7 @@ export function validateBundle(
   let usesBoxes = false;
   for (const ch of chapters) {
     if (!ch || typeof ch !== 'object') continue;
-    const raw = chapterFiles[ch.file];
+    const raw = chapterText(chapterFiles, ch.file);
     if (raw === undefined) {
       errors.push(`File capitolo mancante: ${ch.file}`);
       continue;

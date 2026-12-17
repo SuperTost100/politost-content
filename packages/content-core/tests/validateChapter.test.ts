@@ -309,6 +309,14 @@ This exercise has no closing fence at all
     assert.ok(ide.errors.some((e) => e.includes('IdeSnippet')));
   });
 
+  it('reports a chapter file named like an Object property as missing instead of throwing', () => {
+    for (const file of ['toString', 'constructor', '__proto__']) {
+      const r = validateBundle({ id: 'x', chapters: [{ id: 'c', number: 1, file }] }, {});
+      assert.equal(r.valid, false, file);
+      assert.ok(r.errors.includes(`File capitolo mancante: ${file}`), file);
+    }
+  });
+
   it('rejects duplicate and non-integer chapter numbers', () => {
     const r = validateBundle(
       { id: 'demo-book', chapters: [{ file: 'a.md', number: 1 }, { file: 'a.md', number: 1 }, { file: 'b.md', number: '2' as unknown as number }] },

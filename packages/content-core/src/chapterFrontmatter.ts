@@ -1,6 +1,10 @@
 import { normalizeNewlines } from './parser';
 
-const FRONTMATTER = /^---\s*\nchapter:\s*(\d+)\s*\ntitle:\s*(.+?)\s*\n---\s*\n?/;
+/**
+ * The closing `---` is alone on its line, as in FRONTMATTER_BLOCK. The title is the rest of its line, trimmed in code:
+ * a lazy title followed by `\s*` made a long run of spaces take time quadratic in its length.
+ */
+const FRONTMATTER = /^---\s*\nchapter:\s*(\d+)\s*\ntitle:(.*)\n---(?=[ \t]*(?:\n|$))\s*\n?/;
 
 export function parseChapterFrontmatter(raw: string): {
   chapterNumber: number;
@@ -9,7 +13,7 @@ export function parseChapterFrontmatter(raw: string): {
 } {
   raw = normalizeNewlines(raw);
   const m = raw.match(FRONTMATTER);
-  if (!m) {
+  if (!m || !m[2].trim()) {
     throw new Error('Frontmatter mancante — atteso blocco --- con chapter e title');
   }
   return {

@@ -36,7 +36,8 @@ const BLOCK_OPEN_LINE =
 /** `:::image{...} :::` on one line opens and closes itself. */
 const SELF_CLOSED_LINE = /\}[ \t]*:::[ \t]*$/;
 const PARA_HEADER = /^## (p\d+) \| (.+)$/gm;
-const FRONTMATTER_BLOCK = /^---[\s\S]*?---\n*/;
+/** YAML frontmatter at the top of a chapter or exercise file. Each `---` is alone on its line. */
+export const FRONTMATTER_BLOCK = /^---[ \t]*\n[\s\S]*?\n---[ \t]*(?:\n+|$)/;
 
 /** CRLF and lone CR become LF, so files saved on Windows parse like the rest. */
 export function normalizeNewlines(raw: string): string {
@@ -57,8 +58,9 @@ function parseImageAttrs(attrs: string): ImageRef | null {
   return { src, alt, caption };
 }
 
+/** `<` and `>` are escaped in the JSON, so an `alt` such as `a }--> b` cannot end the comment early. */
 function imageMarker(ref: ImageRef): string {
-  return `<!--IMAGE:${JSON.stringify(ref)}-->`;
+  return `<!--IMAGE:${JSON.stringify(ref).replace(/</g, '\\u003c').replace(/>/g, '\\u003e')}-->`;
 }
 
 export function processImageBlocks(content: string): string {

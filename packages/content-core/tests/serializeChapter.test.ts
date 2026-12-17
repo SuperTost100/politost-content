@@ -42,3 +42,15 @@ test('serializeChapter keeps $$ in display formulas', () => {
   const out = serializeChapter(parseChapterMarkdown(raw, 1), 'T', 1);
   assert.ok(out.includes('$$v = \\frac{s}{t}$$'), out);
 });
+
+test('serializeChapter leaves a marker that is not JSON as text instead of throwing', () => {
+  const raw = '## p1 | Uno\n\n<!--IMAGE:{x}-->\n';
+  const out = serializeChapter(parseChapterMarkdown(raw, 1), 'Uno', 1);
+  assert.match(out, /<!--IMAGE:\{x\}-->/);
+});
+
+test('serializeChapter round-trips an image whose alt holds }-->', () => {
+  const raw = '## p1 | Uno\n\n:::image{src="assets/a.png" alt="freccia }--> destra"}\n:::\n';
+  const out = serializeChapter(parseChapterMarkdown(raw, 1), 'Uno', 1);
+  assert.match(out, /:::image\{src="assets\/a.png" alt="freccia \}--> destra"\}\n:::/);
+});

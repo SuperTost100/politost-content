@@ -4,8 +4,14 @@ import { IMAGE_MARKER_SOURCE, type ImageRef } from './parser';
 const IMAGE_MARKER = new RegExp(IMAGE_MARKER_SOURCE, 'gm');
 
 function restoreImages(content: string): string {
-  return content.replace(IMAGE_MARKER, (_, json) => {
-    const ref = JSON.parse(json) as ImageRef;
+  return content.replace(IMAGE_MARKER, (marker, json: string) => {
+    let ref: ImageRef;
+    try {
+      ref = JSON.parse(json) as ImageRef;
+    } catch {
+      // Text that only looks like a marker stays as written.
+      return marker;
+    }
     const cap = ref.caption ? ` caption="${ref.caption}"` : '';
     return `:::image{src="${ref.src}" alt="${ref.alt}"${cap}}\n:::`;
   });
