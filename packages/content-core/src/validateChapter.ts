@@ -1,5 +1,6 @@
 import katex from 'katex';
 import { isValidAssetPath, validateAssetSizes } from './assetResolver';
+import { validateSvgAssets } from './svgAsset';
 import type { Chapter, FormulaRef, IdeSnippet } from './types/smartbook';
 import { FRONTMATTER_UNCLOSED, validateExercises } from './validateExercises';
 import {
@@ -576,6 +577,7 @@ export function validateBundle(
   const availableAssets = new Set(Object.keys(assets));
 
   errors.push(...validateAssetSizes(assets));
+  errors.push(...validateSvgAssets(assets));
 
   if (!ID_RE.test(config.id)) {
     errors.push(`id smartbook non valido: ${config.id}`);

@@ -58,6 +58,7 @@ export {
   revokeAssetUrls,
   validateAssetSizes,
 } from './assetResolver';
+export { svgAssetErrors, validateSvgAssets } from './svgAsset';
 
 export { sanitizeHtml, escapeHtml } from './sanitizeHtml';
 
