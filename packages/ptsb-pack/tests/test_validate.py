@@ -316,4 +316,48 @@ def test_rejects_a_swallowed_heading_after_a_unicode_line_separator(tmp_path: Pa
 
 def test_accepts_closed_frontmatter_before_a_rule(tmp_path: Path) -> None:
     _write_bundle(tmp_path, chapter_md="---\nchapter: 1\ntitle: T\n---\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n")
+
+
+SVG_NS = 'xmlns="http://www.w3.org/2000/svg"'
+
+
+@pytest.mark.parametrize(
+    ("svg", "pattern"),
+    [
+        (f"<svg {SVG_NS}><script>alert(1)</script></svg>", "script"),
+        (f'<svg {SVG_NS} onload="alert(1)"/>', "onload"),
+        (f'<svg {SVG_NS}><use href="https://example.com/x.svg#p"/></svg>', "fuori dal file"),
+        (f'<svg {SVG_NS}><rect fill="url(https://example.com/g)"/></svg>', "carica"),
+        (f"<svg {SVG_NS}><style>@import 'x.css';</style></svg>", "@import"),
+        (f'<svg {SVG_NS}><rect fill="\\75 rl(x)"/></svg>', "escape"),
+        (f"<!DOCTYPE svg><svg {SVG_NS}/>", "DOCTYPE"),
+        (f'<?xml-stylesheet href="a.css"?><svg {SVG_NS}/>', "istruzione"),
+        ("<svg/>", "<svg"),
+        (f"<svg {SVG_NS}><rect></svg>", "ben formato"),
+    ],
+)
+def test_rejects_unsafe_svg(tmp_path: Path, svg: str, pattern: str) -> None:
+    _write_bundle(
+        tmp_path,
+        chapter_md='## p1 | Intro\n\n:::image{src="assets/a.svg" alt="Fig"}\n:::\n',
+        assets={"assets/a.svg": svg.encode("utf-8")},
+    )
+    with pytest.raises(ValueError, match=pattern):
+        load_smartbook_config(tmp_path)
+
+
+def test_accepts_a_plain_svg_drawing(tmp_path: Path) -> None:
+    svg = f"""<?xml version="1.0" encoding="UTF-8"?>
+<svg {SVG_NS} xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">
+  <style><![CDATA[ .a {{ fill: url(#g); }} ]]></style>
+  <defs><linearGradient id="g"><stop offset="0"/></linearGradient><path id="p" d="M0 0L1 1"/></defs>
+  <use xlink:href="#p" filter="url(#f)"/><filter id="f"><feGaussianBlur stdDeviation="1"/></filter>
+  <image href="data:image/png;base64,iVBORw0KGgo=" width="1" height="1"/>
+  <text>a &lt; b</text>
+</svg>"""
+    _write_bundle(
+        tmp_path,
+        chapter_md='## p1 | Intro\n\n:::image{src="assets/a.svg" alt="Fig"}\n:::\n',
+        assets={"assets/a.svg": svg.encode("utf-8")},
+    )
     load_smartbook_config(tmp_path)
