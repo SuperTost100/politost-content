@@ -28,8 +28,9 @@ MAX_BOOK_ASSETS_BYTES = 20 * 1024 * 1024
 # JS_SPACE is JavaScript's [^\S\n]: Python's \s lacks U+FEFF and adds U+001C-U+001F and U+0085.
 JS_SPACE = "[\t\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]"
 FRONTMATTER_BLOCK = re.compile(rf"---{JS_SPACE}*\n(?:[\s\S]*?\n)??---{JS_SPACE}*(?:\n+|$)")
-# [0-9], not \d: Python's \d also matches non-ASCII digits, which JavaScript's does not.
-CONTENT_LINE = re.compile(r"^(?:## p[0-9]+ \||:::)", re.MULTILINE)
+# [0-9], not \d: Python's \d also matches non-ASCII digits, which JavaScript's does not. A heading also starts
+# after U+2028 and U+2029, as in content-core's PARA_HEADER, while a ::: block starts only after \n.
+CONTENT_LINE = re.compile(r"(?:^|(?<=[\n\u2028\u2029]))## p[0-9]+ \||(?:^|(?<=\n)):::")
 TOOL_MARKUP = re.compile(
     r"</?(?:markdown|invoke|parameter|function_calls|antml:[\w-]+|tool_use|tool_result)(?=[\s/>])[^<>]*>", re.IGNORECASE
 )

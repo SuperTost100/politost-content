@@ -190,6 +190,14 @@ See {{formula:9.9}}.
     }
   });
 
+  it('refuses a frontmatter that swallows a heading after U+2028 or U+2029, which the parser reads as a heading', () => {
+    for (const sep of ['\u2028', '\u2029']) {
+      const raw = `---\nchapter: 1\ntitle: T\n---x\n${sep}## p1 | Uno\n\nTesto.\n\n---\n\n## p2 | Due\n\nAltro.\n`;
+      const r = validateChapter(raw, 1, { profile: 'ship' });
+      assert.match(r.errors.join('\n'), /frontmatter non si chiude/, JSON.stringify(sep));
+    }
+  });
+
   it('strips a frontmatter whose --- lines end in a non-breaking space', () => {
     const raw = '---\u00a0\nchapter: 1\ntitle: T\n---\u00a0\n\n## p1 | Uno\n\nTesto.\n';
     assert.equal(parseChapterMarkdown(raw, 1).paragraphs[0].content, 'Testo.');
