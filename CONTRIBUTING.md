@@ -22,4 +22,4 @@ Tags `v0.1.0` to `v0.2.1` are content-core releases from before the merge into t
 
 ## Release ptsb-pack
 
-Bump `version` in `packages/ptsb-pack/pyproject.toml` and merge. Then push a `ptsb-pack-v<version>` tag. There is no release page for it, because pip installs straight from the tag.
+Bump `version` in `packages/ptsb-pack/pyproject.toml`, run `uv lock` in `packages/ptsb-pack` so `uv.lock` carries the new version, and merge both. CI installs with `uv sync --locked`, which fails while the two differ. Then push a `ptsb-pack-v<version>` tag. There is no release page for it, because pip installs straight from the tag.

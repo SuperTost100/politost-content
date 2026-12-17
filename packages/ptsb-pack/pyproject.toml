@@ -18,3 +18,13 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["ptsb_pack"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+# The CLI turns ValueError into a one-line error; a TypeError would print a traceback.
+ignore = ["TRY004"]

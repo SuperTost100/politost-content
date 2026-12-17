@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   content-core:
     runs-on: ubuntu-latest
@@ -26,7 +31,11 @@ jobs:
         working-directory: packages/ptsb-pack
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: '3.13'
-      - run: pip install -e . pytest && pytest tests/ -q
+          enable-cache: true
+          cache-dependency-glob: packages/ptsb-pack/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest tests/ -q

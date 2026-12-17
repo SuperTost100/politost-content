@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ptsb_pack.validate import load_smartbook_config  # noqa: E402
+from ptsb_pack.validate import load_smartbook_config
 
 
 def _write_bundle(
@@ -78,6 +78,7 @@ def test_cli_validate_exits_one_on_missing_asset(tmp_path: Path) -> None:
     )
     result = subprocess.run(
         [sys.executable, "-m", "ptsb_pack.cli", "validate", str(tmp_path)],
+        check=False,
         capture_output=True,
         text=True,
         cwd=ROOT,
@@ -175,13 +176,17 @@ def test_rejects_leftover_generator_markup(tmp_path: Path, leak: str) -> None:
 
 
 def test_rejects_generator_markup_in_esami(tmp_path: Path) -> None:
-    _write_bundle(tmp_path, chapter_md="## p1 | Intro\n\nTesto.\n", extras={"esami.md": "---\ntype: esami\n---\n</invoke>\n"})
+    _write_bundle(
+        tmp_path, chapter_md="## p1 | Intro\n\nTesto.\n", extras={"esami.md": "---\ntype: esami\n---\n</invoke>\n"}
+    )
     with pytest.raises(ValueError, match=r"esami\.md, riga 4"):
         load_smartbook_config(tmp_path)
 
 
 def test_allows_angle_brackets_in_prose_and_math(tmp_path: Path) -> None:
-    _write_bundle(tmp_path, chapter_md="## p1 | Intro\n\nSe $a<b$ e $c>d$, il <markdown-it> parser non conta: <parameters>.\n")
+    _write_bundle(
+        tmp_path, chapter_md="## p1 | Intro\n\nSe $a<b$ e $c>d$, il <markdown-it> parser non conta: <parameters>.\n"
+    )
     load_smartbook_config(tmp_path)
 
 
@@ -222,6 +227,7 @@ def test_cli_reports_non_object_config_without_traceback(tmp_path: Path) -> None
     (tmp_path / "smartbook.json").write_text("[]", encoding="utf-8")
     result = subprocess.run(
         [sys.executable, "-m", "ptsb_pack.cli", "validate", str(tmp_path)],
+        check=False,
         capture_output=True,
         text=True,
         cwd=ROOT,

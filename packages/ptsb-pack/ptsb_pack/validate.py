@@ -8,7 +8,7 @@ from pathlib import Path
 
 ID_RE = re.compile(r"^[a-z0-9-]+$")
 OPTIONAL_FILES = {"esercizi.md", "esami.md", "ide.json", "grafici.json"}
-PARA_HEADER = re.compile(r"^## p\d+ \| ", re.M)
+PARA_HEADER = re.compile(r"^## p\d+ \| ", re.MULTILINE)
 MD_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 IMAGE_BLOCK = re.compile(r":::image\{([^}]+)\}")
 IMAGE_SRC = re.compile(r'src="([^"]+)"')
@@ -24,7 +24,7 @@ MAX_ASSET_BYTES = 2 * 1024 * 1024
 MAX_BOOK_ASSETS_BYTES = 20 * 1024 * 1024
 # Same pattern as TOOL_MARKUP in content-core's validateChapter.ts.
 TOOL_MARKUP = re.compile(
-    r"</?(?:markdown|invoke|parameter|function_calls|antml:[\w-]+|tool_use|tool_result)(?=[\s/>])[^<>]*>", re.I
+    r"</?(?:markdown|invoke|parameter|function_calls|antml:[\w-]+|tool_use|tool_result)(?=[\s/>])[^<>]*>", re.IGNORECASE
 )
 
 
@@ -218,4 +218,3 @@ def allowed_bundle_files(bundle_dir: Path, config: dict | None = None) -> list[s
     chapters = config["chapters"]
     files.extend(_required_assets(bundle_dir, _markdown_files(bundle_dir, chapters)))
     return files
-
