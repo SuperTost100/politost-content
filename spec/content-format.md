@@ -437,6 +437,7 @@ npm run validate:chapter -- \
 Il validatore è `validateChapter` / `validateBundle` in content-core (`packages/content-core/src/validateChapter.ts`). Tra gli errori:
 
 - paragrafi senza `## pN |`, formule con `id` incoerente, blocchi `:::` non chiusi;
+- un frontmatter che contiene un `## pN |` o un blocco `:::`: la riga di chiusura non era un `---` da solo, e il parser perderebbe il testo fino al `---` successivo;
 - blocchi come `:::theorem` con apertura o attributi non validi, `id` malformato o ripetuto fra blocchi con lo stesso nome, `kind` sbagliato, corpo vuoto, annidati fra loro o con `:::exercise`, `:::hint`, `:::solution`, oppure dentro `esercizi.md` o `esami.md`;
 - immagini senza `alt`, senza il `:::` di chiusura, fuori da `assets/` o mancanti nel pacchetto;
 - formule che KaTeX non sa leggere, scritte fra `$…$`, `$$…$$`, `\(…\)` o `\[…\]`: il validatore trova le formule come il lettore;
