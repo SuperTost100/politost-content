@@ -79,4 +79,11 @@ describe('hostile text takes time linear in its size', () => {
       }
     });
   }
+
+  it(`a chapter title padded with 1 MB of spaces: parseChapterFrontmatter in under ${BUDGET_MS} ms`, async () => {
+    const { parseChapterFrontmatter } = await import('../src/chapterFrontmatter.ts');
+    const raw = `---\nchapter: 1\ntitle: a${' '.repeat(SIZE)}b\n`;
+    const ms = timed(() => assert.throws(() => parseChapterFrontmatter(raw)));
+    assert.ok(ms < BUDGET_MS, `parseChapterFrontmatter took ${ms.toFixed(0)} ms`);
+  });
 });

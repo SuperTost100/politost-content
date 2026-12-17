@@ -82,6 +82,30 @@ describe('parseChapterMarkdown', () => {
     assert.match(content, /^:::theorem\{id="1.1"\}\nEnunciato\.\n:::$/m);
   });
 
+  it('ends the frontmatter at a --- line, not at --- inside a title', () => {
+    const raw = '---\nchapter: 1\ntitle: Cinematica---moto\n---\n\n## p1 | Uno\n\nTesto.\n';
+    const ch = parseChapterMarkdown(raw, 1);
+    assert.equal(ch.paragraphs[0].content, 'Testo.');
+    assert.equal(ch.warnings, undefined);
+    const ex = parseExercises('---\ntype: esercizi\nnote: a---b\n---\n:::exercise{id="e1"}\nDomanda.\n:::\n');
+    assert.equal(ex.length, 1);
+    assert.equal(ex[0].question, 'Domanda.');
+  });
+
+  it('ends an empty frontmatter at the line right after it, not at a later rule', () => {
+    const ch = parseChapterMarkdown('---\n---\n## p1 | Uno\n\nPrima.\n\n---\n\nDopo.\n', 1);
+    assert.match(ch.paragraphs[0].content, /^Prima\.\n\n---\n\nDopo\.$/);
+    const ex = parseExercises('---\n---\n:::exercise{id="e1"}\nDomanda.\n:::\n\n---\n');
+    assert.equal(ex.length, 1);
+  });
+
+  it('keeps an image whose alt holds }--> or < whole', () => {
+    const raw = '## p1 | T\n\n:::image{src="assets/a.png" alt="freccia }--> a <b> destra"}\n:::\n';
+    const content = parseChapterMarkdown(raw, 1).paragraphs[0].content;
+    assert.doesNotMatch(content, /[<>].*[<>].*-->/s, 'no raw < or > inside the marker JSON');
+    assert.deepEqual(extractImageRefs(content), [{ src: 'assets/a.png', alt: 'freccia }--> a <b> destra' }]);
+  });
+
   it('keeps an image block that has no alt', () => {
     const raw = ':::image{src="assets/x.png"}\n:::\n';
     assert.match(processImageBlocks(raw), /:::image\{src="assets\/x.png"\}/);
