@@ -85,4 +85,11 @@ Q?
     const raw = '---\nprintable: true\ntype: esercizi\n---\n\n:::exercise{id="E1.1"}\nQ\n:::hint\nH\n:::\n:::solution\nS\n:::\n:::\n';
     assert.deepEqual(validateExercises(raw, 'esercizi').errors, []);
   });
+
+  it('refuses a frontmatter that runs past exercises to a later --- rule', () => {
+    const raw = SAMPLE.replace('printable: true\n---', 'printable: true\n---x') + '\n\n---\n\n' + SAMPLE.split('---\n\n')[1].replace('E1.1', 'E1.2');
+    const r = validateExercises(raw, 'esercizi');
+    assert.equal(r.valid, false);
+    assert.match(r.errors.join('\n'), /frontmatter non si chiude/);
+  });
 });

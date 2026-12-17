@@ -37,7 +37,18 @@ const BLOCK_OPEN_LINE =
 const SELF_CLOSED_LINE = /\}[ \t]*:::[ \t]*$/;
 const PARA_HEADER = /^## (p\d+) \| (.+)$/gm;
 /** YAML frontmatter at the top of a chapter or exercise file. Each `---` is alone on its line. */
-export const FRONTMATTER_BLOCK = /^---[ \t]*\n(?:[\s\S]*?\n)??---[ \t]*(?:\n+|$)/;
+// [^\S\n] is whitespace on the same line, U+00A0 included, as parseChapterFrontmatter accepts it.
+export const FRONTMATTER_BLOCK = /^---[^\S\n]*\n(?:[\s\S]*?\n)??---[^\S\n]*(?:\n+|$)/;
+const CONTENT_LINE = /^(?:## p\d+ \||:::)/m;
+
+/**
+ * True when the frontmatter holds a paragraph heading or a ::: block: its closing line was not a bare ---, and a later
+ * horizontal rule closed it, so the parser would drop everything before that rule.
+ */
+export function frontmatterSwallowsContent(raw: string): boolean {
+  const block = FRONTMATTER_BLOCK.exec(raw);
+  return !!block && CONTENT_LINE.test(block[0]);
+}
 
 /** CRLF and lone CR become LF, so files saved on Windows parse like the rest. */
 export function normalizeNewlines(raw: string): string {

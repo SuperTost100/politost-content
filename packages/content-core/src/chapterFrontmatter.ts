@@ -6,7 +6,7 @@ import { normalizeNewlines } from './parser';
  * the title with a lazy group between two `\s*` made a long run of spaces take time quadratic in its length.
  */
 const HEAD = /^---\s*\nchapter:\s*(\d+)\s*\ntitle:/;
-const CLOSE = /\n---[ \t]*(?=\n|$)\s*/g;
+const CLOSE = /\n---[^\S\n]*(?=\n|$)\s*/g;
 
 export function parseChapterFrontmatter(raw: string): {
   chapterNumber: number;

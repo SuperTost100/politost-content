@@ -135,6 +135,20 @@ describe('safeUnzip', () => {
     assert.deepEqual(Object.keys(safeUnzip(zipSync({ 'assets/a.png': [data, { level: 6 }] }))), ['assets/a.png']);
   });
 
+  it('matches checksums to names stored with or without the UTF-8 flag', () => {
+    const flagged = zipSync({ 'chapters/café.md': strToU8('x') });
+    assert.deepEqual(Object.keys(safeUnzip(flagged)), ['chapters/café.md']);
+    // Without bit 11 the name bytes are Latin-1, as fflate reads them.
+    const plain = flagged.slice();
+    const view = new DataView(plain.buffer);
+    for (let i = 0; i + 4 <= plain.length; i++) {
+      const sig = view.getUint32(i, true);
+      if (sig === 0x04034b50) view.setUint16(i + 6, view.getUint16(i + 6, true) & ~0x800, true);
+      if (sig === 0x02014b50) view.setUint16(i + 8, view.getUint16(i + 8, true) & ~0x800, true);
+    }
+    assert.deepEqual(Object.keys(safeUnzip(plain)), ['chapters/cafÃ©.md']);
+  });
+
   it('rejects path traversal', () => {
     assert.throws(() => safeUnzip(pack({ '../evil.md': 'x' })), /Percorso non consentito/);
   });

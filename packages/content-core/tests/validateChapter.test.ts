@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFormulaIndex, parseChapterMarkdown } from '../src/parser.ts';
 import { validateChapter, validateBundle } from '../src/validateChapter.ts';
+import { parseChapterFrontmatter } from '../src/chapterFrontmatter.ts';
 
 const VALID = `## p1 | One
 
@@ -172,6 +173,19 @@ See {{formula:9.9}}.
     const raw = '## p1 | Uno\n\n:::image{src="assets/a.png" alt="A"}\n:::\n';
     const r = validateChapter(raw, 1, { profile: 'ship', availableAssets: new Set() });
     assert.deepEqual(r.errors, ['Capitolo: asset mancante "assets/a.png"']);
+  });
+
+  it('refuses a frontmatter that runs past paragraphs to a later --- rule', () => {
+    const raw = '---\nchapter: 1\ntitle: T\n---x\n\n## p1 | Uno\n\nTesto.\n\n---\n\n## p2 | Due\n\nAltro.\n';
+    const r = validateChapter(raw, 1, { profile: 'ship' });
+    assert.equal(r.valid, false);
+    assert.match(r.errors.join('\n'), /frontmatter non si chiude/);
+  });
+
+  it('strips a frontmatter whose --- lines end in a non-breaking space', () => {
+    const raw = '---\u00a0\nchapter: 1\ntitle: T\n---\u00a0\n\n## p1 | Uno\n\nTesto.\n';
+    assert.equal(parseChapterMarkdown(raw, 1).paragraphs[0].content, 'Testo.');
+    assert.equal(parseChapterFrontmatter(raw).title, 'T');
   });
 
   it('rejects an image block without its closing :::', () => {
