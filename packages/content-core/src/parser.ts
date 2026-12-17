@@ -37,7 +37,7 @@ const BLOCK_OPEN_LINE =
 const SELF_CLOSED_LINE = /\}[ \t]*:::[ \t]*$/;
 const PARA_HEADER = /^## (p\d+) \| (.+)$/gm;
 /** YAML frontmatter at the top of a chapter or exercise file. Each `---` is alone on its line. */
-export const FRONTMATTER_BLOCK = /^---[ \t]*\n[\s\S]*?\n---[ \t]*(?:\n+|$)/;
+export const FRONTMATTER_BLOCK = /^---[ \t]*\n(?:[\s\S]*?\n)??---[ \t]*(?:\n+|$)/;
 
 /** CRLF and lone CR become LF, so files saved on Windows parse like the rest. */
 export function normalizeNewlines(raw: string): string {

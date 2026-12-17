@@ -8,7 +8,7 @@ export interface ExerciseValidationResult {
   warnings: string[];
 }
 
-const FRONTMATTER = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/;
+const FRONTMATTER = /^---[ \t]*\n(?:([\s\S]*?)\n)??---[ \t]*(?:\n|$)/;
 const FM_TYPE = /^type:\s*(\S+)/m;
 const DIFFICULTY = new Set<string>(['facile', 'medio', 'difficile']);
 
@@ -38,7 +38,7 @@ export function validateExercises(
 
   raw = normalizeNewlines(raw);
   const frontmatter = FRONTMATTER.exec(raw);
-  const type = frontmatter ? FM_TYPE.exec(frontmatter[1])?.[1] : undefined;
+  const type = frontmatter ? FM_TYPE.exec(frontmatter[1] ?? '')?.[1] : undefined;
   if (!type) {
     errors.push('frontmatter mancante — atteso --- con type');
   } else if (type !== expectedType) {

@@ -54,3 +54,13 @@ test('serializeChapter round-trips an image whose alt holds }-->', () => {
   const out = serializeChapter(parseChapterMarkdown(raw, 1), 'Uno', 1);
   assert.match(out, /:::image\{src="assets\/a.png" alt="freccia \}--> destra"\}\n:::/);
 });
+
+test('parseChapterFrontmatter accepts the title on the next line and blank lines before the closing ---', () => {
+  for (const head of ['---\nchapter: 2\ntitle:\n  Due\n---\n', '---\nchapter: 2\ntitle: Due\n\n---\n', '---\nchapter: 2\ntitle: Due  \n---   \n\n']) {
+    const { chapterNumber, title, body } = parseChapterFrontmatter(`${head}## p1 | Uno\n`);
+    assert.deepEqual({ chapterNumber, title, body }, { chapterNumber: 2, title: 'Due', body: '## p1 | Uno\n' }, head);
+  }
+  for (const bad of ['---\nchapter: 2\ntitle:\n---\n', '---\nchapter: 2\ntitle: Due\nTre\n---\n', '---\nchapter: 2\ntitle: Due\n---x\n']) {
+    assert.throws(() => parseChapterFrontmatter(`${bad}## p1 | Uno\n`), /Frontmatter mancante/, bad);
+  }
+});

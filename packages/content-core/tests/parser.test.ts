@@ -92,6 +92,13 @@ describe('parseChapterMarkdown', () => {
     assert.equal(ex[0].question, 'Domanda.');
   });
 
+  it('ends an empty frontmatter at the line right after it, not at a later rule', () => {
+    const ch = parseChapterMarkdown('---\n---\n## p1 | Uno\n\nPrima.\n\n---\n\nDopo.\n', 1);
+    assert.match(ch.paragraphs[0].content, /^Prima\.\n\n---\n\nDopo\.$/);
+    const ex = parseExercises('---\n---\n:::exercise{id="e1"}\nDomanda.\n:::\n\n---\n');
+    assert.equal(ex.length, 1);
+  });
+
   it('keeps an image whose alt holds }--> or < whole', () => {
     const raw = '## p1 | T\n\n:::image{src="assets/a.png" alt="freccia }--> a <b> destra"}\n:::\n';
     const content = parseChapterMarkdown(raw, 1).paragraphs[0].content;
