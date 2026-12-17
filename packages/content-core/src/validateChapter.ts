@@ -1,7 +1,7 @@
 import katex from 'katex';
 import { isValidAssetPath, validateAssetSizes } from './assetResolver';
 import type { Chapter, FormulaRef, IdeSnippet } from './types/smartbook';
-import { validateExercises } from './validateExercises';
+import { FRONTMATTER_UNCLOSED, validateExercises } from './validateExercises';
 import {
   BOX_OPEN_LIKE,
   CANONICAL_FORMULA_OPEN,
@@ -15,6 +15,7 @@ import {
   buildFormulaIndex,
   extractImageRefs,
   findRefLinks,
+  frontmatterSwallowsContent,
   hasExternalImageMarkdown,
   normalizeNewlines,
   parseChapterMarkdown,
@@ -353,6 +354,7 @@ function checkChapter(
   const availableAssets = options?.availableAssets;
   const latex = options?.latex !== false;
   raw = normalizeNewlines(raw);
+  if (frontmatterSwallowsContent(raw)) errors.push(FRONTMATTER_UNCLOSED);
 
   if (parsed.warnings?.length) warnings.push(...parsed.warnings);
 

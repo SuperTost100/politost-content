@@ -116,7 +116,7 @@ Questo documento descrive il formato **1.4** (file `VERSION`, costante `CONTENT_
 
 | Versione | Cambiamenti |
 |----------|-------------|
-| 1.4 | Regole di validazione più strette, nessuna sintassi nuova: un blocco `:::image` va chiuso da `:::` sulla stessa riga o su quella dopo, il LaTeX tra `\(` `\)` e `\[` `\]` viene controllato come quello tra dollari, e il frontmatter finisce a una riga che contiene solo `---`. Un libro 1.3 che il lettore mostrava correttamente resta valido senza modifiche |
+| 1.4 | Regole di validazione più strette, nessuna sintassi nuova: un blocco `:::image` va chiuso da `:::` sulla stessa riga o su quella dopo, il LaTeX tra `\(` `\)` e `\[` `\]` viene controllato come quello tra dollari, e il frontmatter finisce a una riga che contiene solo `---`. Un libro 1.3 che il lettore mostrava correttamente resta valido senza modifiche, a meno che il suo frontmatter contenga una riga che inizia con `## pN \|` o `:::`: quella riga va tolta dal frontmatter |
 | 1.3 | [Blocchi](#blocchi-definizioni-teoremi-esempi) `:::definition`, `:::theorem`, `:::proof`, `:::example`, `:::mistake`, `:::remark` nei capitoli. Un libro che li usa dichiara `"specVersion": "1.3"`. Un libro 1.2 resta valido senza modifiche |
 | 1.2 | Il testo dei capitoli è CommonMark (markdown-it): elenchi annidati, grassetto e corsivo negli elenchi, citazioni, blocchi di codice, linee orizzontali. Il markup lasciato dal generatore è un errore. `:::hint` mancante dà un avviso solo in `esercizi.md`. Un libro 1.1 resta valido se non contiene markup del generatore |
 | 1.1 | Campi opzionali `authors`, `version`, `specVersion` in `smartbook.json`. Un libro 1.0 resta valido senza modifiche |
@@ -437,6 +437,7 @@ npm run validate:chapter -- \
 Il validatore è `validateChapter` / `validateBundle` in content-core (`packages/content-core/src/validateChapter.ts`). Tra gli errori:
 
 - paragrafi senza `## pN |`, formule con `id` incoerente, blocchi `:::` non chiusi;
+- un frontmatter che contiene un `## pN |` o un blocco `:::`: la riga di chiusura non era un `---` da solo, e il parser perderebbe il testo fino al `---` successivo;
 - blocchi come `:::theorem` con apertura o attributi non validi, `id` malformato o ripetuto fra blocchi con lo stesso nome, `kind` sbagliato, corpo vuoto, annidati fra loro o con `:::exercise`, `:::hint`, `:::solution`, oppure dentro `esercizi.md` o `esami.md`;
 - immagini senza `alt`, senza il `:::` di chiusura, fuori da `assets/` o mancanti nel pacchetto;
 - formule che KaTeX non sa leggere, scritte fra `$…$`, `$$…$$`, `\(…\)` o `\[…\]`: il validatore trova le formule come il lettore;

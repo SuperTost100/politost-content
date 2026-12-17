@@ -254,3 +254,66 @@ def test_pack_writes_lf_and_the_package_version(tmp_path: Path) -> None:
 def test_accepts_a_chapter_number_written_as_1_0(tmp_path: Path) -> None:
     _write_bundle(tmp_path, chapter_md="## p1 | Intro\n", meta={"chapters": [{"file": "ch01.md", "number": 1.0}]})
     assert load_smartbook_config(tmp_path)["chapters"][0]["number"] == 1
+
+
+@pytest.mark.parametrize("name", ["chapters/ch01.md", "esercizi.md", "esami.md"])
+def test_rejects_frontmatter_that_swallows_content(tmp_path: Path, name: str) -> None:
+    _write_bundle(tmp_path, chapter_md="## p1 | Intro\n\nTesto.\n")
+    swallowing = {
+        "chapters/ch01.md": "---\nchapter: 1\ntitle: T\n---x\n\n## p1 | Uno\n\nTesto.\n\n---\n\n## p2 | Due\n\nAltro.\n",
+        "esercizi.md": '---\ntype: esercizi\n---x\n:::exercise{id="E1" chapter="1"}\nQ\n:::\n\n---\n',
+        "esami.md": '---\ntype: esami\n---x\n:::exercise{id="E1" chapter="1"}\nQ\n:::\n\n---\n',
+    }
+    (tmp_path / name).write_text(swallowing[name], encoding="utf-8")
+    with pytest.raises(ValueError, match="frontmatter non si chiude"):
+        load_smartbook_config(tmp_path)
+
+
+@pytest.mark.parametrize("space", ["\ufeff", "\u00a0"])
+def test_rejects_swallowing_frontmatter_whose_opening_ends_in_js_whitespace(tmp_path: Path, space: str) -> None:
+    # content-core reads "---" followed by any JavaScript whitespace as the opening line, U+FEFF included.
+    chapter = f"---{space}\nchapter: 1\ntitle: T\n---x\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n"
+    _write_bundle(tmp_path, chapter_md=chapter)
+    with pytest.raises(ValueError, match="frontmatter non si chiude"):
+        load_smartbook_config(tmp_path)
+
+
+def test_a_python_only_space_does_not_open_a_frontmatter(tmp_path: Path) -> None:
+    # Python's \s also matches U+001C, which content-core does not read as a space: no frontmatter, so it stays valid.
+    _write_bundle(tmp_path, chapter_md="---\x1c\nchapter: 1\n---x\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n")
+    load_smartbook_config(tmp_path)
+
+
+def test_rejects_swallowing_frontmatter_after_a_byte_order_mark(tmp_path: Path) -> None:
+    # The reader's TextDecoder drops the BOM, so it sees the frontmatter and refuses the book.
+    _write_bundle(
+        tmp_path, chapter_md="\ufeff---\nchapter: 1\ntitle: T\n---x\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n"
+    )
+    with pytest.raises(ValueError, match="frontmatter non si chiude"):
+        load_smartbook_config(tmp_path)
+
+
+@pytest.mark.parametrize("sep", ["\u2028", "\u2029"])
+def test_a_unicode_line_separator_does_not_start_a_frontmatter_line(tmp_path: Path, sep: str) -> None:
+    _write_bundle(tmp_path, chapter_md=f"---\nchapter: 1\ntitle: T{sep}:::note\n---\n\n## p1 | Uno\n\nTesto.\n")
+    load_smartbook_config(tmp_path)
+
+
+def test_a_non_ascii_digit_is_not_a_paragraph_heading(tmp_path: Path) -> None:
+    # content-core's JavaScript \d matches only 0-9, so it accepts this frontmatter line.
+    _write_bundle(tmp_path, chapter_md="---\nchapter: 1\ntitle: T\n## p\u0661 | nota\n---\n\n## p1 | Uno\n\nTesto.\n")
+    load_smartbook_config(tmp_path)
+
+
+@pytest.mark.parametrize("sep", ["\u2028", "\u2029"])
+def test_rejects_a_swallowed_heading_after_a_unicode_line_separator(tmp_path: Path, sep: str) -> None:
+    # content-core's PARA_HEADER uses the m flag, so the parser reads a heading after U+2028 or U+2029.
+    chapter = f"---\nchapter: 1\ntitle: T\n---x\n{sep}## p1 | Uno\n\nTesto.\n\n---\n\n## p2 | Due\n\nAltro.\n"
+    _write_bundle(tmp_path, chapter_md=chapter)
+    with pytest.raises(ValueError, match="frontmatter non si chiude"):
+        load_smartbook_config(tmp_path)
+
+
+def test_accepts_closed_frontmatter_before_a_rule(tmp_path: Path) -> None:
+    _write_bundle(tmp_path, chapter_md="---\nchapter: 1\ntitle: T\n---\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n")
+    load_smartbook_config(tmp_path)

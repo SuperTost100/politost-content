@@ -144,7 +144,9 @@ function scanZipLimits(data: Uint8Array, limits: ZipLimits): Map<string, number>
       throw new Error('Archivio ZIP corrotto');
     }
 
-    const name = new TextDecoder().decode(data.slice(nameStart, nameEnd));
+    // As fflate reads names: UTF-8 when bit 11 of the flags is set, otherwise one byte per character (Latin-1).
+    const nameBytes = data.subarray(nameStart, nameEnd);
+    const name = readU16(data, offset + 8) & 0x800 ? new TextDecoder().decode(nameBytes) : String.fromCharCode(...nameBytes);
     if (name.includes('..') || name.startsWith('/') || name.includes('\\')) {
       throw new Error(`Percorso non consentito nell'archivio: ${name}`);
     }
