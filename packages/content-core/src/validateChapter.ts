@@ -628,21 +628,24 @@ export function validateBundle(
     );
   }
 
-  if (extras.eserciziRaw) {
-    validateImagesInContent(extras.eserciziRaw, 'esercizi.md', errors, warnings, strict, availableAssets);
-    validateNoToolMarkup(extras.eserciziRaw, 'esercizi.md', errors);
-    const ex = validateExercises(extras.eserciziRaw, 'esercizi');
+  // Chapters are normalized in validateChapter; the line-based checks need the same for these.
+  const eserciziRaw = extras.eserciziRaw && normalizeNewlines(extras.eserciziRaw);
+  const esamiRaw = extras.esamiRaw && normalizeNewlines(extras.esamiRaw);
+  if (eserciziRaw) {
+    validateImagesInContent(eserciziRaw, 'esercizi.md', errors, warnings, strict, availableAssets);
+    validateNoToolMarkup(eserciziRaw, 'esercizi.md', errors);
+    const ex = validateExercises(eserciziRaw, 'esercizi');
     errors.push(...ex.errors.map((e) => `esercizi.md: ${e}`));
     warnings.push(...ex.warnings.map((w) => `esercizi.md: ${w}`));
-    validateExerciseRefs(extras.eserciziRaw, 'esercizi.md', bookParagraphs, bookFormulaIndex, warnings, latex ? latexCache : null);
+    validateExerciseRefs(eserciziRaw, 'esercizi.md', bookParagraphs, bookFormulaIndex, warnings, latex ? latexCache : null);
   }
-  if (extras.esamiRaw) {
-    validateImagesInContent(extras.esamiRaw, 'esami.md', errors, warnings, strict, availableAssets);
-    validateNoToolMarkup(extras.esamiRaw, 'esami.md', errors);
-    const ex = validateExercises(extras.esamiRaw, 'esami');
+  if (esamiRaw) {
+    validateImagesInContent(esamiRaw, 'esami.md', errors, warnings, strict, availableAssets);
+    validateNoToolMarkup(esamiRaw, 'esami.md', errors);
+    const ex = validateExercises(esamiRaw, 'esami');
     errors.push(...ex.errors.map((e) => `esami.md: ${e}`));
     warnings.push(...ex.warnings.map((w) => `esami.md: ${w}`));
-    validateExerciseRefs(extras.esamiRaw, 'esami.md', bookParagraphs, bookFormulaIndex, warnings, latex ? latexCache : null);
+    validateExerciseRefs(esamiRaw, 'esami.md', bookParagraphs, bookFormulaIndex, warnings, latex ? latexCache : null);
   }
   if (extras.graficiRaw) validateGraficiRaw(extras.graficiRaw, errors, warnings);
   if (extras.ideRaw) validateIdeRaw(extras.ideRaw, errors);

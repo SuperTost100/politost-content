@@ -440,4 +440,21 @@ S
     assert.ok(notes[1].includes('{{formula:7.7}}'));
     assert.ok(notes[2].includes('LaTeX inline invalido'));
   });
+
+  it('reads images in exercises and exams saved with Windows line endings', () => {
+    const image = ':::image{src="assets/a.png" alt="A"}\n:::';
+    const extras = (body: string) => `---\ntype: esercizi\n---\n\n${body}\n`.replace(/\n/g, '\r\n');
+    const check = (body: string) =>
+      validateBundle(
+        { id: 'demo-book', chapters: [{ file: 'a.md', number: 1 }] },
+        { 'a.md': VALID },
+        { 'assets/a.png': new Uint8Array(1) },
+        { eserciziRaw: extras(body), esamiRaw: extras(body).replace('esercizi', 'esami') },
+      ).errors.filter((e) => e.includes(':::image'));
+    assert.deepEqual(check(image), []);
+    assert.deepEqual(check(':::image{src="assets/a.png" alt="A"}\n\nTesto.'), [
+      'esercizi.md, riga 5: blocco :::image non chiuso — scrivi ::: da solo sulla riga dopo la graffa',
+      'esami.md, riga 5: blocco :::image non chiuso — scrivi ::: da solo sulla riga dopo la graffa',
+    ]);
+  });
 });
