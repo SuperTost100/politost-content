@@ -76,6 +76,34 @@ describe('svgAssetErrors', () => {
     assert.ok(result.errors.some((e) => e.startsWith('assets/evil.svg ')), result.errors.join('\n'));
   });
 
+  it('reads url() at the right place after text whose lower case is longer', () => {
+    assert.deepEqual(errorsFor(`<svg ${NS}><style>/* İstanbul */ rect { fill: url(#g) }</style></svg>`), []);
+  });
+
+  it('reads an SVG saved as UTF-16 with a byte-order mark', () => {
+    const text = `<svg ${NS}><rect width="1" height="1"/></svg>`;
+    const utf16 = new Uint8Array(2 + text.length * 2);
+    utf16.set([0xff, 0xfe]);
+    for (let i = 0; i < text.length; i++) utf16[2 + i * 2] = text.charCodeAt(i);
+    assert.deepEqual(svgAssetErrors('assets/a.svg', utf16), []);
+  });
+
+  it('reports at most 20 problems per file', () => {
+    const tags = Array.from({ length: 100 }, (_, i) => `<x${i}/>`).join('');
+    assert.equal(errorsFor(`<svg ${NS}>${tags}</svg>`).length, 20);
+  });
+
+  it('does not parse SVGs when the asset sizes already make the book invalid', () => {
+    const big = `<svg ${NS}><script>x</script>${' '.repeat(2 * 1024 * 1024)}</svg>`;
+    const result = validateBundle(
+      { id: 'libro', chapters: [{ number: 1, file: '01.md' }] },
+      { '01.md': '## p1 | Uno\n\nTesto.\n' },
+      { 'assets/big.svg': bytes(big) },
+    );
+    assert.ok(result.errors.some((e) => e.includes('troppo grande')), result.errors.join('\n'));
+    assert.ok(!result.errors.some((e) => e.includes('<script>')), result.errors.join('\n'));
+  });
+
   it('runs in linear time on a long run of url( openings', () => {
     const style = 'url('.repeat(500_000);
     const start = performance.now();

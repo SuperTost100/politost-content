@@ -24,6 +24,9 @@ const ALLOWED_ELEMENTS = new Set([
 const FILTER_PRIMITIVE = /^fe[A-Z][A-Za-z]*$/;
 const RASTER_DATA_URL = /^data:image\/(png|jpeg|webp|gif)[;,]/i;
 const CSS_LOAD = /@import|image-set\(/i;
+const CSS_URL = /url\(/gi;
+/** Enough to fix a file, and few enough that a hostile one can't flood the error list. */
+const MAX_ERRORS_PER_FILE = 20;
 
 type DomParserCtor = new () => DOMParser;
 
@@ -38,7 +41,13 @@ export function isSvgAssetPath(path: string): boolean {
 
 /** Why an SVG asset is unsafe, one message each, every one starting with its path. Empty when it is safe. */
 export function svgAssetErrors(path: string, data: Uint8Array): string[] {
-  return svgReasons(new TextDecoder().decode(data)).map((reason) => `${path} ${reason}`);
+  return svgReasons(decodeSvg(data)).map((reason) => `${path} ${reason}`);
+}
+
+/** UTF-8, or UTF-16 when the file starts with its byte-order mark, as an XML parser reads it. */
+function decodeSvg(data: Uint8Array): string {
+  const encoding = data[0] === 0xff && data[1] === 0xfe ? 'utf-16le' : data[0] === 0xfe && data[1] === 0xff ? 'utf-16be' : 'utf-8';
+  return new TextDecoder(encoding).decode(data);
 }
 
 function svgReasons(text: string): string[] {
@@ -56,6 +65,7 @@ function svgReasons(text: string): string[] {
 
   const errors = new Set<string>();
   for (const el of [root, ...Array.from(root.getElementsByTagName('*'))]) {
+    if (errors.size >= MAX_ERRORS_PER_FILE) break;
     const name = el.localName;
     if (el.namespaceURI !== SVG_NS || !(ALLOWED_ELEMENTS.has(name) || FILTER_PRIMITIVE.test(name))) {
       errors.add(`ha un elemento <${el.tagName}>, che un'immagine del libro non può contenere: esportalo come SVG semplice`);
@@ -76,7 +86,7 @@ function svgReasons(text: string): string[] {
       }
     }
   }
-  return [...errors];
+  return [...errors].slice(0, MAX_ERRORS_PER_FILE);
 }
 
 /**
@@ -87,9 +97,10 @@ function svgReasons(text: string): string[] {
 function checkCss(css: string, where: string, errors: Set<string>): void {
   if (css.includes('\\')) errors.add(`ha un escape CSS (\\) in ${where}`);
   if (CSS_LOAD.test(css)) errors.add(`carica un foglio di stile o un'immagine (@import o image-set) in ${where}`);
-  const lower = css.toLowerCase();
-  for (let i = lower.indexOf('url('); i !== -1; i = lower.indexOf('url(', i + 4)) {
-    let j = i + 4;
+  // Offsets come from css itself: toLowerCase() can change the length (İ becomes two characters).
+  CSS_URL.lastIndex = 0;
+  for (let m = CSS_URL.exec(css); m; m = CSS_URL.exec(css)) {
+    let j = m.index + 4;
     while (j < css.length && /\s/.test(css[j])) j++;
     if (css[j] === '"' || css[j] === "'") j++;
     if (css[j] !== '#') {
