@@ -98,7 +98,9 @@ def _svg_errors(data: bytes) -> list[str]:
             break
         ns, name = _split_name(el.tag)
         if ns != SVG_NS or not (name in SVG_ELEMENTS or SVG_FILTER_PRIMITIVE.match(name)):
-            errors.append(f"ha un elemento <{name}>, che un'immagine del libro non può contenere: esportalo come SVG semplice")
+            errors.append(
+                f"ha un elemento <{name}>, che un'immagine del libro non può contenere: esportalo come SVG semplice"
+            )
             continue
         if name == "style":
             errors.extend(_css_errors("".join(el.itertext()), "<style>"))
