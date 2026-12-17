@@ -23,6 +23,10 @@ ASSET_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
 MAX_ASSET_BYTES = 2 * 1024 * 1024
 MAX_BOOK_ASSETS_BYTES = 20 * 1024 * 1024
 # Same pattern as TOOL_MARKUP in content-core's validateChapter.ts.
+# Same as FRONTMATTER_BLOCK and frontmatterSwallowsContent in content-core's parser.ts: a frontmatter holding a
+# paragraph heading or a ::: block was closed by a later --- rule, and the reader would drop the text before it.
+FRONTMATTER_BLOCK = re.compile(r"---[^\S\n]*\n(?:[\s\S]*?\n)??---[^\S\n]*(?:\n+|$)")
+CONTENT_LINE = re.compile(r"^(?:## p\d+ \||:::)", re.MULTILINE)
 TOOL_MARKUP = re.compile(
     r"</?(?:markdown|invoke|parameter|function_calls|antml:[\w-]+|tool_use|tool_result)(?=[\s/>])[^<>]*>", re.IGNORECASE
 )
@@ -140,6 +144,11 @@ def _required_assets(bundle_dir: Path, md_files: list[Path]) -> list[str]:
 
     for md in md_files:
         raw = md.read_text(encoding="utf-8")
+        block = FRONTMATTER_BLOCK.match(raw)
+        if block and CONTENT_LINE.search(block.group(0)):
+            raise ValueError(
+                f"{md.name}: il frontmatter non si chiude prima del testo: scrivi --- da solo sulla riga che lo chiude"
+            )
         for line_no, line in enumerate(raw.split("\n"), 1):
             leak = TOOL_MARKUP.search(line)
             if leak:

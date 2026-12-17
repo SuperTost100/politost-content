@@ -254,3 +254,21 @@ def test_pack_writes_lf_and_the_package_version(tmp_path: Path) -> None:
 def test_accepts_a_chapter_number_written_as_1_0(tmp_path: Path) -> None:
     _write_bundle(tmp_path, chapter_md="## p1 | Intro\n", meta={"chapters": [{"file": "ch01.md", "number": 1.0}]})
     assert load_smartbook_config(tmp_path)["chapters"][0]["number"] == 1
+
+
+@pytest.mark.parametrize("name", ["chapters/ch01.md", "esercizi.md", "esami.md"])
+def test_rejects_frontmatter_that_swallows_content(tmp_path: Path, name: str) -> None:
+    _write_bundle(tmp_path, chapter_md="## p1 | Intro\n\nTesto.\n")
+    swallowing = {
+        "chapters/ch01.md": "---\nchapter: 1\ntitle: T\n---x\n\n## p1 | Uno\n\nTesto.\n\n---\n\n## p2 | Due\n\nAltro.\n",
+        "esercizi.md": '---\ntype: esercizi\n---x\n:::exercise{id="E1" chapter="1"}\nQ\n:::\n\n---\n',
+        "esami.md": '---\ntype: esami\n---x\n:::exercise{id="E1" chapter="1"}\nQ\n:::\n\n---\n',
+    }
+    (tmp_path / name).write_text(swallowing[name], encoding="utf-8")
+    with pytest.raises(ValueError, match="frontmatter non si chiude"):
+        load_smartbook_config(tmp_path)
+
+
+def test_accepts_closed_frontmatter_before_a_rule(tmp_path: Path) -> None:
+    _write_bundle(tmp_path, chapter_md="---\nchapter: 1\ntitle: T\n---\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n")
+    load_smartbook_config(tmp_path)
