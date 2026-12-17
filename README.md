@@ -54,7 +54,7 @@ Creato moto-rettilineo.ptsb
 
 | Package                                           | What it is                                                                                                              |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| [`spec/`](spec)                                   | The content format specification, in Italian like the books. The version is in [`spec/VERSION`](spec/VERSION), now 1.3. |
+| [`spec/`](spec)                                   | The content format specification, in Italian like the books. The version is in [`spec/VERSION`](spec/VERSION), now 1.4. |
 | [`packages/content-core/`](packages/content-core) | `@politost/content-core`: TypeScript parser, renderer, validators and `.ptsb` reader and writer.                        |
 | [`packages/ptsb-pack/`](packages/ptsb-pack)       | `ptsb-pack`: Python CLI that validates a book folder, packs it into a `.ptsb` file, encrypts it and inspects it.        |
 
