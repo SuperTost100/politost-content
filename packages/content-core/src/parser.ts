@@ -3,7 +3,9 @@ import type { Chapter, Exercise, FormulaRef, Paragraph } from './types/smartbook
 /** id and label, either order. Shared with validateChapter's formulaOpenRe. */
 export const CANONICAL_FORMULA_OPEN =
   /^:::formula\{(?:id="[^"]+"\s+label="[^"]+"|label="[^"]+"\s+id="[^"]+")\}/;
-const FORMULA_BLOCK = /:::formula\{([^\n}]*)\}\n([\s\S]*?)^:::$/gm;
+/** The opening line of a numbered formula. Anchored at line start, so the scan per line stays on that line. */
+const FORMULA_OPEN = /^:::formula\{([^\n}]*)\}\n/gm;
+const FENCE_CLOSE_LINE = /^:::$/gm;
 
 /** Lines starting with :::formula{ that are not a canonical opening tag. */
 export function countOrphanFormulaLines(raw: string): number {
@@ -13,15 +15,21 @@ export function countOrphanFormulaLines(raw: string): number {
   }
   return n;
 }
-/** Inside `{...}` / JSON: a `}` inside double quotes stays in the value. */
-const IMAGE_QUOTED_BRACE_RE = /(?:[^}"\\]|\\.|"(?:[^"\\]|\\.)*")*/;
+/**
+ * Inside `{...}` / JSON, on one line: a `}` inside double quotes stays in the value.
+ * Image blocks and markers start a line and stay on it, so a hostile file cannot make every opening scan to the end.
+ */
+const IMAGE_QUOTED_BRACE_RE = /(?:[^}"\\\n]|\\.|"(?:[^"\\\n]|\\.)*")*/;
 export const IMAGE_QUOTED_BRACE = IMAGE_QUOTED_BRACE_RE.source;
+/** The closing `:::` is alone on the same line or on the next one, so it cannot be taken from a later block. */
 const IMAGE_BLOCK = new RegExp(
-  `:::image\\{(${IMAGE_QUOTED_BRACE})\\}\\s*\\n?:::`,
-  'g',
+  `^:::image\\{(${IMAGE_QUOTED_BRACE})\\}[ \\t]*\\n?:::[ \\t]*$`,
+  'gm',
 );
-const IMAGE_MARKER = new RegExp(`<!--IMAGE:(\\{${IMAGE_QUOTED_BRACE}\\})-->`, 'g');
-const EXERCISE_OPEN = /:::exercise\{([^}]+)\}\n/g;
+/** The `<!--IMAGE:{json}-->` marker the parser puts where an image block was. Use with the `gm` flags. */
+export const IMAGE_MARKER_SOURCE = `^<!--IMAGE:(\\{${IMAGE_QUOTED_BRACE}\\})-->`;
+const IMAGE_MARKER = new RegExp(IMAGE_MARKER_SOURCE, 'gm');
+const EXERCISE_OPEN = /^:::exercise\{([^}\n]+)\}\n/gm;
 /** `:::hint`, `:::solution`, `:::exercise`, a box such as `:::proof`, or any `:::name{...}` such as `:::image{...}`. */
 const BLOCK_OPEN_LINE =
   /^:::(?:(?:exercise|hint|solution|definition|theorem|proof|example|mistake|remark)(?=[{\s]|$)|[a-z][\w-]*\{)/;
@@ -29,7 +37,6 @@ const BLOCK_OPEN_LINE =
 const SELF_CLOSED_LINE = /\}[ \t]*:::[ \t]*$/;
 const PARA_HEADER = /^## (p\d+) \| (.+)$/gm;
 const FRONTMATTER_BLOCK = /^---[\s\S]*?---\n*/;
-const MARKDOWN_IMAGE = /!\[[^\]]*\]\([^)]*\)/;
 
 /** CRLF and lone CR become LF, so files saved on Windows parse like the rest. */
 export function normalizeNewlines(raw: string): string {
@@ -61,6 +68,15 @@ export function processImageBlocks(content: string): string {
   });
 }
 
+/**
+ * Line numbers, from 1, of `:::image{` lines that are not part of a whole image block, so the reader shows them as text:
+ * the closing `:::` is missing, or the attributes do not end on the line.
+ */
+export function brokenImageLines(content: string): number[] {
+  const whole = content.replace(IMAGE_BLOCK, (block) => block.replace(/[^\n]/g, ' '));
+  return whole.split('\n').flatMap((line, i) => (line.startsWith(':::image{') ? [i + 1] : []));
+}
+
 export function extractImageRefs(content: string): ImageRef[] {
   const refs: ImageRef[] = [];
   for (const match of content.matchAll(IMAGE_BLOCK)) {
@@ -76,8 +92,18 @@ export function extractImageRefs(content: string): ImageRef[] {
   return refs;
 }
 
+/** True when the text has `![alt](url)`, as `/!\[[^\]]*\]\([^)]*\)/` finds it, in time linear in the text. */
 export function hasExternalImageMarkdown(content: string): boolean {
-  return MARKDOWN_IMAGE.test(content);
+  const lastParen = content.lastIndexOf(')');
+  let open = content.indexOf('![');
+  while (open !== -1) {
+    const close = content.indexOf(']', open + 2);
+    if (close === -1) return false;
+    if (content[close + 1] === '(' && lastParen > close + 1) return true;
+    // Every `![` before `close` ends its alt text at `close` too, so none of them can match.
+    open = content.indexOf('![', close + 1);
+  }
+  return false;
 }
 
 function readFormulaAttrs(attrs: string): { id: string; label: string } | null {
@@ -88,13 +114,37 @@ function readFormulaAttrs(attrs: string): { id: string; label: string } | null {
   return { id, label };
 }
 
+/**
+ * Each `:::formula{attrs}` line, its LaTeX and the next `:::` line, replaced by `fn`, as
+ * `/^:::formula\{([^\n}]*)\}\n([\s\S]*?)^:::$/gm` would, in time linear in the text.
+ */
+function replaceFormulaBlocks(text: string, fn: (full: string, attrs: string, latex: string) => string): string {
+  const open = new RegExp(FORMULA_OPEN.source, 'gm');
+  const close = new RegExp(FENCE_CLOSE_LINE.source, 'gm');
+  let out = '';
+  let pos = 0;
+  let m: RegExpExecArray | null;
+  while ((m = open.exec(text)) !== null) {
+    const bodyStart = m.index + m[0].length;
+    close.lastIndex = bodyStart;
+    const c = close.exec(text);
+    // No closing line after this opening means none after any later opening either.
+    if (!c) break;
+    const end = c.index + c[0].length;
+    out += text.slice(pos, m.index) + fn(text.slice(m.index, end), m[1], text.slice(bodyStart, c.index));
+    pos = end;
+    open.lastIndex = end;
+  }
+  return out + text.slice(pos);
+}
+
 export function parseChapterMarkdown(raw: string, chapterNumber: number): Chapter {
   const paragraphs: Paragraph[] = [];
   const formulas: FormulaRef[] = [];
 
   const body = normalizeNewlines(raw).replace(FRONTMATTER_BLOCK, '');
 
-  let formulaContent = body.replace(FORMULA_BLOCK, (full, attrs: string, latex: string) => {
+  let formulaContent = replaceFormulaBlocks(body, (full, attrs, latex) => {
     const parsed = readFormulaAttrs(attrs);
     if (!parsed) return full;
     const [ch, num] = parsed.id.split('.').map(Number);
@@ -204,7 +254,7 @@ function readFence(
 export function parseExercises(raw: string, defaultType: 'esercizio' | 'esame' = 'esercizio'): Exercise[] {
   const body = normalizeNewlines(raw).replace(FRONTMATTER_BLOCK, '');
   const exercises: Exercise[] = [];
-  const openRe = new RegExp(EXERCISE_OPEN.source, 'g');
+  const openRe = new RegExp(EXERCISE_OPEN.source, 'gm');
   let match: RegExpExecArray | null;
 
   while ((match = openRe.exec(body)) !== null) {
@@ -257,12 +307,58 @@ export function processInlineRefs(content: string): string {
   return content.replace(/\{\{formula:([\d.]+)\}\}/g, '[[hover:$1]]');
 }
 
+export interface RefLink {
+  index: number;
+  end: number;
+  label: string;
+  /** `formula/1.2` or `chapter/2#p1` */
+  ref: string;
+  /** Chapter number and paragraph id of a `chapter/` ref. */
+  chapter?: string;
+  paragraph?: string;
+}
+
+const REF_TARGET = /\]\(ref:(formula\/[\d.]+|chapter\/(\d+)#(p\d+))\)/y;
+
+/**
+ * Each `[label](ref:…)`, as `/\[([^\]]+)\]\(ref:(formula\/[\d.]+|chapter\/(\d+)#(p\d+))\)/g` finds them,
+ * in time linear in the text.
+ */
+export function findRefLinks(text: string): RefLink[] {
+  const links: RefLink[] = [];
+  const target = new RegExp(REF_TARGET.source, 'y');
+  let open = text.indexOf('[');
+  while (open !== -1) {
+    const close = text.indexOf(']', open + 1);
+    if (close === -1) break;
+    target.lastIndex = close;
+    const m = close > open + 1 ? target.exec(text) : null;
+    if (m) {
+      links.push({
+        index: open,
+        end: target.lastIndex,
+        label: text.slice(open + 1, close),
+        ref: m[1],
+        ...(m[2] !== undefined ? { chapter: m[2], paragraph: m[3] } : {}),
+      });
+      open = text.indexOf('[', target.lastIndex);
+    } else {
+      // Every `[` before `close` ends its label at `close` too, so none of them can match.
+      open = text.indexOf('[', close + 1);
+    }
+  }
+  return links;
+}
+
 /** [text](ref:formula/1.2) or [text](ref:chapter/2#p1) */
 export function processLinks(content: string): string {
-  return content.replace(
-    /\[([^\]]+)\]\(ref:(formula\/[\d.]+|chapter\/\d+#p\d+)\)/g,
-    '[[link:$2|$1]]'
-  );
+  let out = '';
+  let pos = 0;
+  for (const link of findRefLinks(content)) {
+    out += `${content.slice(pos, link.index)}[[link:${link.ref}|${link.label}]]`;
+    pos = link.end;
+  }
+  return out + content.slice(pos);
 }
 
 export function preprocessContent(content: string): string {

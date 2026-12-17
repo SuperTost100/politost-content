@@ -174,6 +174,27 @@ See {{formula:9.9}}.
     assert.deepEqual(r.errors, ['Capitolo: asset mancante "assets/a.png"']);
   });
 
+  it('rejects an image block without its closing :::', () => {
+    const raw = '## p1 | Uno\n\n:::image{src="assets/a.png" alt="A"}\n\nTesto.\n';
+    const r = validateChapter(raw, 1, { profile: 'ship' });
+    assert.deepEqual(r.errors, ['Capitolo, riga 3: blocco :::image non chiuso — scrivi ::: da solo sulla riga dopo la graffa']);
+  });
+
+  it('accepts an image closed on its own line or on the same line', () => {
+    for (const block of [':::image{src="assets/a.png" alt="A"}\n:::', ':::image{src="assets/a.png" alt="A"} :::']) {
+      const r = validateChapter(`## p1 | Uno\n\n${block}\n`, 1, { profile: 'ship' });
+      assert.deepEqual(r.errors, [], block);
+    }
+  });
+
+  it('rejects invalid LaTeX between \\( \\) and \\[ \\], as it does between dollars', () => {
+    for (const math of ['\\(\\frac{1}{\\)', '\\[\\frac{1}{\\]', '$\\frac{1}{$']) {
+      const r = validateChapter(`## p1 | Uno\n\nTesto ${math}.\n`, 1, { profile: 'ship' });
+      assert.equal(r.valid, false, math);
+      assert.match(r.errors[0], /LaTeX (inline|display) invalido/);
+    }
+  });
+
   it('accepts a hover to a formula in another chapter of the book', () => {
     const index = buildFormulaIndex([parseChapterMarkdown(VALID, 1)]);
     const r = validateChapter('## p1 | Due\n\nCome nella {{formula:1.1}}.\n', 2, {

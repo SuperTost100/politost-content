@@ -3,6 +3,7 @@ import { renderKatexChecked } from './decimalComma';
 import { escapeHtml, sanitizeHtml } from './sanitizeHtml';
 import { sanitizeAroundMath, trustedMathSlot, type RenderOptions } from './trustedMath';
 import {
+  IMAGE_MARKER_SOURCE,
   THEOREM_KINDS,
   boxEnd,
   hasBoxOpening,
@@ -34,13 +35,36 @@ function extractMathSlots(text: string, slots: MathSlot[] = []): { text: string;
     return `${MATH_SLOT}${id}${MATH_SLOT}`;
   };
 
-  const withSlots = text
-    .replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (m, tex) => mark(m, tex, true))
-    .replace(/\\\(\s*([\s\S]*?)\s*\\\)/g, (m, tex) => mark(m, tex, false))
-    .replace(/\$\$([\s\S]*?)\$\$/g, (m, tex) => mark(m, tex, true))
-    .replace(/\$([^$\n]+)\$/g, (m, tex) => mark(m, tex, false));
+  let withSlots = replaceDelimited(text, '\\[', '\\]', (m, tex) => mark(m, tex, true));
+  withSlots = replaceDelimited(withSlots, '\\(', '\\)', (m, tex) => mark(m, tex, false));
+  withSlots = replaceDelimited(withSlots, '$$', '$$', (m, tex) => mark(m, tex, true));
+  withSlots = withSlots.replace(/\$([^$\n]+)\$/g, (m, tex) => mark(m, tex, false));
 
   return { text: withSlots, slots };
+}
+
+/**
+ * Each `open…close` span replaced by `fn(span, inner)`, as the lazy regex `open([\s\S]*?)close` with the g flag
+ * would, in time linear in the text.
+ */
+function replaceDelimited(text: string, open: string, close: string, fn: (span: string, inner: string) => string): string {
+  let out = '';
+  let pos = 0;
+  for (;;) {
+    const start = text.indexOf(open, pos);
+    if (start === -1) break;
+    const end = text.indexOf(close, start + open.length);
+    // No close after this opening means none after any later opening either.
+    if (end === -1) break;
+    out += text.slice(pos, start) + fn(text.slice(start, end + close.length), text.slice(start + open.length, end));
+    pos = end + close.length;
+  }
+  return out + text.slice(pos);
+}
+
+/** The formulas the renderer finds in a text, in the same way: `\[…\]`, `\(…\)`, `$$…$$` and `$…$`. */
+export function mathInText(text: string): { tex: string; display: boolean }[] {
+  return extractMathSlots(text).slots.map(({ tex, display }) => ({ tex, display }));
 }
 
 /**
@@ -48,30 +72,153 @@ function extractMathSlots(text: string, slots: MathSlot[] = []): { text: string;
  * Math in a label goes into `math`.
  */
 function extractRefSlots(text: string, math: MathSlot[], slots: RefSlot[] = []): { text: string; slots: RefSlot[] } {
-  const withSlots = text.replace(
-    /\[\[hover:([\d.]+)\]\]|\[\[link:([^|\]]+)\|([^\]]+)\]\]/g,
-    (source: string, formulaId: string | undefined, ref: string | undefined, label: string | undefined) => {
-      slots.push(
-        formulaId
-          ? { kind: 'hover', formulaId, source }
-          : { kind: 'link', ref: ref!, label: extractMathOutsideCode(label!, math), source },
-      );
-      return `${REF_SLOT}${slots.length - 1}${REF_SLOT}`;
-    },
-  );
-  return { text: withSlots, slots };
+  let withSlots = '';
+  let pos = 0;
+  for (const found of findRefs(text)) {
+    const source = text.slice(found.index, found.end);
+    slots.push(
+      found.formulaId !== undefined
+        ? { kind: 'hover', formulaId: found.formulaId, source }
+        : { kind: 'link', ref: found.ref, label: extractMathOutsideCode(found.label, math), source },
+    );
+    withSlots += `${text.slice(pos, found.index)}${REF_SLOT}${slots.length - 1}${REF_SLOT}`;
+    pos = found.end;
+  }
+  return { text: withSlots + text.slice(pos), slots };
+}
+
+type FoundRef = { index: number; end: number } & ({ formulaId: string } | { formulaId?: undefined; ref: string; label: string });
+
+const LINK_OPEN = '[[link:';
+const LINK_REF_END = /[|\]]/g;
+
+/**
+ * `[[hover:1.2]]` and `[[link:ref|label]]`, as
+ * `/\[\[hover:([\d.]+)\]\]|\[\[link:([^|\]]+)\|([^\]]+)\]\]/g` finds them, in time linear in the text.
+ */
+function findRefs(text: string): FoundRef[] {
+  const links: FoundRef[] = [];
+  const refEnd = new RegExp(LINK_REF_END.source, 'g');
+  let open = text.indexOf(LINK_OPEN);
+  while (open !== -1) {
+    refEnd.lastIndex = open + LINK_OPEN.length;
+    const bar = refEnd.exec(text)?.index ?? -1;
+    if (bar === -1) break;
+    if (text[bar] === '|' && bar > open + LINK_OPEN.length) {
+      const close = text.indexOf(']', bar + 1);
+      if (close === -1) break;
+      if (close > bar + 1 && text[close + 1] === ']') {
+        links.push({ index: open, end: close + 2, ref: text.slice(open + LINK_OPEN.length, bar), label: text.slice(bar + 1, close) });
+        open = text.indexOf(LINK_OPEN, close + 2);
+        continue;
+      }
+      // Every `[[link:` before `close` ends its label at `close` too, so none of them can match.
+      open = text.indexOf(LINK_OPEN, close + 1);
+    } else {
+      // Every `[[link:` before `bar` ends its ref at `bar` too.
+      open = text.indexOf(LINK_OPEN, bar + 1);
+    }
+  }
+  const hovers: FoundRef[] = [...text.matchAll(/\[\[hover:([\d.]+)\]\]/g)].map((m) => ({
+    index: m.index,
+    end: m.index + m[0].length,
+    formulaId: m[1],
+  }));
+  // Leftmost first, as one regex with both alternatives takes them. A hover and a link never start at the same place.
+  const found: FoundRef[] = [];
+  let end = 0;
+  for (const ref of [...links, ...hovers].sort((a, b) => a.index - b.index)) {
+    if (ref.index < end) continue;
+    found.push(ref);
+    end = ref.end;
+  }
+  return found;
 }
 
 /**
- * Fenced code blocks (also inside quotes and list items) and inline code spans,
- * which keep `$`, `\\(` and `[[…]]` as written
+ * A fenced code block (also inside quotes and list items) from its opening line to its closing fence, or to the end
+ * of the text. Tried at the start of each line.
  */
-const CODE_RE =
-  /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*(`{3,}(?=[^`\n]*\n)|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t>]*\1[`~]*[ \t]*$|(?![\s\S]))|(`+)(?!`)[^\n]*?[^`\n]\2(?!`)/gm;
+const FENCE_RE =
+  /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*(`{3,}(?=[^`\n]*\n)|~{3,}(?!~))[^\n]*\n[\s\S]*?(?:^[ \t>]*\1[`~]*[ \t]*$|(?![\s\S]))/my;
+
+/**
+ * Fenced code blocks and inline code spans, which keep `$`, `\\(` and `[[…]]` as written, as [start, end) pairs.
+ * An inline span opens at a backtick run, or at its last backticks, and closes at the next run of the same length on
+ * the same line, as `/(`+)(?!`)[^\n]*?[^`\n]\1(?!`)/` finds it. Runs in time linear in the text.
+ * shortcut: a fence is only tried after a `\n`, not after U+2028, U+2029 or a lone CR; normalize the text if that matters.
+ */
+function codeSpans(text: string): [number, number][] {
+  const spans: [number, number][] = [];
+  const fence = new RegExp(FENCE_RE.source, 'my');
+  let lineStart = 0;
+  // The next backtick, found once for all the lines before it.
+  let tick = text.indexOf('`');
+  while (lineStart < text.length) {
+    fence.lastIndex = lineStart;
+    const block = fence.exec(text);
+    if (block) {
+      const end = lineStart + block[0].length;
+      spans.push([lineStart, end]);
+      const next = text.indexOf('\n', end);
+      lineStart = next === -1 ? text.length : next + 1;
+      continue;
+    }
+    const nl = text.indexOf('\n', lineStart);
+    const lineEnd = nl === -1 ? text.length : nl;
+    if (tick !== -1 && tick < lineStart) tick = text.indexOf('`', lineStart);
+    if (tick !== -1 && tick < lineEnd) inlineCodeSpans(text, tick, lineEnd, spans);
+    lineStart = lineEnd + 1;
+  }
+  return spans;
+}
+
+function inlineCodeSpans(text: string, from: number, to: number, spans: [number, number][]): void {
+  const runs: { start: number; len: number }[] = [];
+  for (let i = text.indexOf('`', from); i !== -1 && i < to; i = text.indexOf('`', i)) {
+    const start = i;
+    while (i < to && text[i] === '`') i++;
+    runs.push({ start, len: i - start });
+  }
+  if (runs.length < 2) return;
+  // Run indexes by length, each with a cursor that only moves forward.
+  const byLen = new Map<number, { at: number[]; next: number }>();
+  runs.forEach((run, i) => {
+    const entry = byLen.get(run.len) ?? { at: [], next: 0 };
+    entry.at.push(i);
+    byLen.set(run.len, entry);
+  });
+  const nextRunOfLen = (len: number, after: number): number => {
+    const entry = byLen.get(len);
+    if (!entry) return -1;
+    while (entry.next < entry.at.length && entry.at[entry.next] <= after) entry.next++;
+    return entry.next < entry.at.length ? entry.at[entry.next] : -1;
+  };
+  let i = 0;
+  while (i < runs.length) {
+    const { start, len } = runs[i];
+    let closed = false;
+    for (let k = len; k >= 1; k--) {
+      const j = nextRunOfLen(k, i);
+      if (j === -1) continue;
+      spans.push([start + len - k, runs[j].start + k]);
+      i = j + 1;
+      closed = true;
+      break;
+    }
+    if (!closed) i++;
+  }
+}
 
 /** Code replaced by spaces, line breaks kept, so validators skip what the renderer shows verbatim. */
 export function blankCode(text: string): string {
-  return text.replace(CODE_RE, (code) => code.replace(/[^\n]/g, ' '));
+  let out = '';
+  let pos = 0;
+  for (const [start, end] of codeSpans(text)) {
+    out += text.slice(pos, start) + text.slice(start, end).replace(/[^\n]/g, ' ');
+    pos = end;
+  }
+  return out + text.slice(pos);
 }
 
 /**
@@ -87,9 +234,9 @@ function extractSlots(text: string, trusted: boolean): { text: string; ctx: Slot
 function extractMathOutsideCode(text: string, math: MathSlot[]): string {
   let out = '';
   let last = 0;
-  for (const code of text.matchAll(CODE_RE)) {
-    out += extractMathSlots(text.slice(last, code.index), math).text + code[0];
-    last = code.index + code[0].length;
+  for (const [start, end] of codeSpans(text)) {
+    out += extractMathSlots(text.slice(last, start), math).text + text.slice(start, end);
+    last = end;
   }
   return out + extractMathSlots(text.slice(last), math).text;
 }
@@ -407,14 +554,18 @@ function blocksFromMarkdown(text: string, trusted: boolean): ContentBlock[] {
   return root;
 }
 
-/** Senza gruppi di cattura annidati (split con due gruppi alternati inserisce `undefined`) */
-const BLOCK_MARKER_RE = /<!--FORMULA:[\d.]+-->|<!--IMAGE:\{[\s\S]*?\}-->/g;
+/** A numbered formula marker, or an image marker at the start of a line. */
+const BLOCK_MARKER_RE = new RegExp(`<!--FORMULA:[\\d.]+-->|${IMAGE_MARKER_SOURCE}`, 'gm');
+const IMAGE_MARKER_PREFIX = '<!--IMAGE:';
 
-function parseImageMarker(chunk: string): ContentBlock | null {
-  const match = chunk.match(/<!--IMAGE:(\{[\s\S]*?\})-->/);
-  if (!match) return null;
+function parseImageMarker(marker: string): ContentBlock | null {
+  if (!marker.startsWith(IMAGE_MARKER_PREFIX)) return null;
   try {
-    const parsed = JSON.parse(match[1]) as { src?: string; alt?: string; caption?: string };
+    const parsed = JSON.parse(marker.slice(IMAGE_MARKER_PREFIX.length, -'-->'.length)) as {
+      src?: string;
+      alt?: string;
+      caption?: string;
+    };
     if (!parsed.src || !parsed.alt) return null;
     return { type: 'image', src: parsed.src, alt: parsed.alt, caption: parsed.caption };
   } catch {
@@ -480,7 +631,7 @@ function parseFlowBlocks(content: string, trusted: boolean): ContentBlock[] {
   if (!content) return [];
 
   const blocks: ContentBlock[] = [];
-  const re = new RegExp(BLOCK_MARKER_RE.source, 'g');
+  const re = new RegExp(BLOCK_MARKER_RE.source, 'gm');
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 

@@ -221,6 +221,7 @@ $$v = \frac{s}{t}$$
 
 - `id` = `capitolo.numero` (deve coincidere con `chapters[].number`)
 - Compare nel testo come `(2.1)`, nel formulario e nei riferimenti
+- `:::formula{…}` sta a inizio riga e il `:::` di chiusura sta da solo sulla sua riga
 
 ### Riferimento hover
 
@@ -249,6 +250,8 @@ Solo file in `assets/`. Niente URL esterni.
 ```
 
 Formati: `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`.
+
+`:::image{…}` sta a inizio riga e gli attributi finiscono sulla stessa riga. Il `:::` di chiusura sta da solo sulla riga dopo, oppure sulla stessa riga dopo la graffa (`:::image{…} :::`). Un'immagine senza chiusura resta testo e il validatore la rifiuta.
 
 ### Blocchi: definizioni, teoremi, esempi
 
@@ -353,7 +356,7 @@ Soluzione passo passo.
 | `difficulty` | `facile`, `medio`, `difficile` |
 | `type` | `esame` in `esami.md` |
 
-`:::hint` e `:::solution` sono annidati dentro `:::exercise`. Domanda, suggerimento e soluzione possono contenere immagini, scritte come nei capitoli (`:::image{…}` e `:::` sulla riga dopo).
+`:::exercise{…}` sta a inizio riga, con gli attributi sulla stessa riga. `:::hint` e `:::solution` sono annidati dentro `:::exercise`. Domanda, suggerimento e soluzione possono contenere immagini, scritte come nei capitoli (`:::image{…}` e `:::` sulla riga dopo).
 
 `:::hint` è facoltativo in entrambi i file. Il validatore avvisa se manca in `esercizi.md`, non in `esami.md`: le prove d'esame si esercitano come il giorno del compito, senza suggerimenti. `:::solution` mancante dà un avviso in entrambi.
 
@@ -434,7 +437,8 @@ Il validatore è `validateChapter` / `validateBundle` in content-core (`packages
 
 - paragrafi senza `## pN |`, formule con `id` incoerente, blocchi `:::` non chiusi;
 - blocchi come `:::theorem` con apertura o attributi non validi, `id` malformato o ripetuto fra blocchi con lo stesso nome, `kind` sbagliato, corpo vuoto, annidati fra loro o con `:::exercise`, `:::hint`, `:::solution`, oppure dentro `esercizi.md` o `esami.md`;
-- immagini senza `alt`, fuori da `assets/` o mancanti nel pacchetto;
+- immagini senza `alt`, senza il `:::` di chiusura, fuori da `assets/` o mancanti nel pacchetto;
+- formule che KaTeX non sa leggere, scritte fra `$…$`, `$$…$$`, `\(…\)` o `\[…\]`: il validatore trova le formule come il lettore;
 - capitoli elencati in `smartbook.json` ma assenti, `id` non valido, metadati 1.1 con forma sbagliata;
 - **markup del generatore** in un capitolo, in `esercizi.md` o in `esami.md`: tag rimasti dall'output di un modello, come `</markdown>`, `</invoke>`, `<parameter name="…">`, `<function_calls>`, `antml:*`, `tool_use`, `tool_result`. È un errore in tutti i profili (`dev` e `ship`). Chi produce i file deve toglierli prima di esportare.
 

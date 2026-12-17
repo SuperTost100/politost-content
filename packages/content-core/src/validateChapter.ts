@@ -11,26 +11,28 @@ import {
   scanBoxes,
   type BoxName,
   type BoxSpan,
+  brokenImageLines,
   buildFormulaIndex,
   extractImageRefs,
+  findRefLinks,
   hasExternalImageMarkdown,
   normalizeNewlines,
   parseChapterMarkdown,
   parseExercises,
 } from './parser';
-import { blankCode } from './renderContent';
+import { blankCode, mathInText } from './renderContent';
 import { compareSpecVersions, validateBookMeta, type BookMeta } from './bookMeta';
 
-const IMAGE_BLOCK = new RegExp(`:::image\\{(${IMAGE_QUOTED_BRACE})\\}`, 'g');
-const REF_LINK = /\[([^\]]+)\]\(ref:(formula\/[\d.]+|chapter\/(\d+)#(p\d+))\)/g;
+const IMAGE_BLOCK = new RegExp(`^:::image\\{(${IMAGE_QUOTED_BRACE})\\}`, 'gm');
 const HOVER_REF = /\{\{formula:([\d.]+)\}\}/g;
 const FORMULA_ID = /^(\d+)\.(\d+)$/;
-const SHORTHAND_FORMULA = /^:::formula\{(?![^}]*\bid=)[^}]+\}\s*$/gm;
+/** A `:::formula{…}` line without `id`. Tested one line at a time. */
+const SHORTHAND_FORMULA = /^:::formula\{(?![^}]*\bid=)[^}]+\}\s*$/;
 const META_HEADING = /(Riepilogo|Sintesi|Sommario|Riassunto)\s+del\s+lavoro\s+svolto/i;
 const META_LINE =
   /(Il testo sorgente è stato|Ho riscritto|Sono stati inseriti \d+ blocchi|NON includere)/i;
 /** Tool-call / wrapper tags a generator leaked into the text (e.g. `</markdown>`, `</invoke>`). */
-const TOOL_MARKUP = /<\/?(?:markdown|invoke|parameter|function_calls|antml:[\w-]+|tool_use|tool_result)(?=[\s/>])[^>]*>/i;
+const TOOL_MARKUP = /<\/?(?:markdown|invoke|parameter|function_calls|antml:[\w-]+|tool_use|tool_result)(?=[\s/>])[^<>]*>/i;
 
 export type ValidateProfile = 'ship' | 'dev';
 
@@ -91,6 +93,9 @@ function validateImagesInContent(
   if (hasExternalImageMarkdown(blanked)) {
     errors.push(`${context}: immagini markdown non consentite — usa un blocco :::image`);
   }
+  for (const line of brokenImageLines(blanked)) {
+    errors.push(`${context}, riga ${line}: blocco :::image non chiuso — scrivi ::: da solo sulla riga dopo la graffa`);
+  }
 
   // extractImageRefs sees the blocks again, so collect first and report each path once.
   const missing = new Set<string>();
@@ -133,17 +138,10 @@ function validateContentQuality(
   warnings: string[],
   strict: boolean,
 ): void {
-  const shorthand = [...raw.matchAll(SHORTHAND_FORMULA)];
-  for (const m of shorthand) {
-    pushFinding(
-      errors,
-      warnings,
-      `Formula shorthand non valida: ${m[0].trim()}`,
-      strict,
-    );
-  }
-
   for (const [i, line] of raw.split('\n').entries()) {
+    if (SHORTHAND_FORMULA.test(line)) {
+      pushFinding(errors, warnings, `Formula shorthand non valida: ${line.trim()}`, strict);
+    }
     if ((line.match(/\*\*/g) ?? []).length % 2 !== 0) {
       pushFinding(
         errors,
@@ -185,19 +183,44 @@ function texError(tex: string, displayMode: boolean, cache: LatexCache): string 
   return error;
 }
 
-/** `findings` is the errors list, or the warnings list where invalid LaTeX must not block a book. */
+/**
+ * Checks the formulas the renderer finds, so `\(…\)` and `\[…\]` count as much as `$…$` and `$$…$$`.
+ * `findings` is the errors list, or the warnings list where invalid LaTeX must not block a book.
+ */
 function validateLatex(latex: string, context: string, findings: string[], cache: LatexCache): void {
-  const blocks = [...latex.matchAll(/\$\$([\s\S]*?)\$\$/g)].map((m) => m[1].trim());
-  const inlines = [...latex.matchAll(/(?<!\$)\$([^$\n]+)\$/g)].map((m) => m[1].trim());
-
-  for (const block of blocks) {
-    const error = texError(block, true, cache);
+  const formulas = mathInText(latex);
+  for (const { tex, display } of formulas.filter((f) => f.display)) {
+    const error = texError(tex, true, cache);
     if (error !== null) findings.push(`${context}: LaTeX display invalido — ${error}`);
   }
-  for (const inline of inlines) {
-    const error = texError(inline, false, cache);
+  for (const { tex } of formulas.filter((f) => !f.display)) {
+    const error = texError(tex, false, cache);
     if (error !== null) findings.push(`${context}: LaTeX inline invalido — ${error}`);
   }
+}
+
+/**
+ * Each `:::formula{…}…$$` on one line, as `/:::formula\{[^}\n]+\}[^\n]*\$\$/g` finds them, in time linear in the text.
+ */
+function oneLineFormulas(raw: string): string[] {
+  const OPEN = ':::formula{';
+  const found: string[] = [];
+  for (const line of raw.split('\n')) {
+    const lastMath = line.lastIndexOf('$$');
+    let open = line.indexOf(OPEN);
+    while (open !== -1) {
+      const brace = line.indexOf('}', open + OPEN.length);
+      if (brace === -1) break;
+      if (brace > open + OPEN.length && lastMath > brace) {
+        found.push(line.slice(open, lastMath + 2));
+        open = line.indexOf(OPEN, lastMath + 2);
+      } else {
+        // Every opening before `brace` ends its attributes at `brace` too.
+        open = line.indexOf(OPEN, brace + 1);
+      }
+    }
+  }
+  return found;
 }
 
 const PARA_LINE = /^## p\d+ \| .+$/;
@@ -364,13 +387,11 @@ function checkChapter(
         'ogni formula richiede righe separate: :::formula{id="X.Y" label="..."}\\n$$...$$\\n:::',
     );
   }
-  for (const m of raw.matchAll(/:::formula\{[^}]+\}[^\n]*\$\$/g)) {
-    if (!m[0].includes('\n')) {
-      errors.push(
-        `Blocco formula malformato (tutto su una riga): ${m[0].slice(0, 80)}… — ` +
-          'usa :::formula su una riga, $$...$$ sulle righe successive, ::: di chiusura',
-      );
-    }
+  for (const found of oneLineFormulas(raw)) {
+    errors.push(
+      `Blocco formula malformato (tutto su una riga): ${found.slice(0, 80)}… — ` +
+        'usa :::formula su una riga, $$...$$ sulle righe successive, ::: di chiusura',
+    );
   }
 
   const formulaIds = new Set<string>();
@@ -406,8 +427,8 @@ function checkChapter(
         );
       }
     }
-    for (const m of content.matchAll(REF_LINK)) {
-      const ref = m[2];
+    for (const link of findRefLinks(content)) {
+      const ref = link.ref;
       if (ref.startsWith('formula/')) {
         const id = ref.replace('formula/', '');
         if (!knownFormula(id)) {
@@ -419,8 +440,8 @@ function checkChapter(
           );
         }
       } else if (ref.startsWith('chapter/')) {
-        const chNum = Number(m[3]);
-        const paraId = m[4];
+        const chNum = Number(link.chapter);
+        const paraId = link.paragraph!;
         const target = chNum === chapterNumber ? paraIds : options?.bookParagraphs?.get(chNum);
         if ((chNum === chapterNumber || options?.bookParagraphs) && !target?.has(paraId)) {
           warnings.push(`Paragrafo ${p.id}: link ref:${ref} — paragrafo ${paraId} assente`);
@@ -510,11 +531,11 @@ function validateExerciseRefs(
     for (const m of text.matchAll(HOVER_REF)) {
       if (!bookFormulaIndex.has(m[1])) warnings.push(`${context}: riferimento hover {{formula:${m[1]}}} non trovato`);
     }
-    for (const m of text.matchAll(REF_LINK)) {
-      const found = m[3] === undefined
-        ? bookFormulaIndex.has(m[2].replace('formula/', ''))
-        : bookParagraphs.get(Number(m[3]))?.has(m[4]) === true;
-      if (!found) warnings.push(`${context}: link ref:${m[2]} senza destinazione`);
+    for (const link of findRefLinks(text)) {
+      const found = link.chapter === undefined
+        ? bookFormulaIndex.has(link.ref.replace('formula/', ''))
+        : bookParagraphs.get(Number(link.chapter))?.has(link.paragraph!) === true;
+      if (!found) warnings.push(`${context}: link ref:${link.ref} senza destinazione`);
     }
     if (latexCache) validateLatex(text, context, warnings, latexCache);
   }
