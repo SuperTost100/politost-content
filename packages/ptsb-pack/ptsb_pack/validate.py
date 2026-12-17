@@ -145,7 +145,8 @@ def _required_assets(bundle_dir: Path, md_files: list[Path]) -> list[str]:
             available[f"assets/{resolved.relative_to(assets_dir.resolve()).as_posix()}"] = resolved.stat().st_size
 
     for md in md_files:
-        raw = md.read_text(encoding="utf-8")
+        # utf-8-sig drops a leading BOM, as the reader's TextDecoder does.
+        raw = md.read_text(encoding="utf-8-sig")
         block = FRONTMATTER_BLOCK.match(raw)
         if block and CONTENT_LINE.search(block.group(0)):
             raise ValueError(

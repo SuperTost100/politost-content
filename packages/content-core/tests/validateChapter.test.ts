@@ -182,6 +182,14 @@ See {{formula:9.9}}.
     assert.match(r.errors.join('\n'), /frontmatter non si chiude/);
   });
 
+  it('reads only a newline as the start of a frontmatter line, as the parser does', () => {
+    for (const sep of ['\u2028', '\u2029']) {
+      const raw = `---\nchapter: 1\ntitle: T${sep}:::note\n---\n\n## p1 | Uno\n\nTesto.\n`;
+      const r = validateChapter(raw, 1, { profile: 'ship' });
+      assert.doesNotMatch(r.errors.join('\n'), /frontmatter non si chiude/, JSON.stringify(sep));
+    }
+  });
+
   it('strips a frontmatter whose --- lines end in a non-breaking space', () => {
     const raw = '---\u00a0\nchapter: 1\ntitle: T\n---\u00a0\n\n## p1 | Uno\n\nTesto.\n';
     assert.equal(parseChapterMarkdown(raw, 1).paragraphs[0].content, 'Testo.');

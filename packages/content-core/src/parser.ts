@@ -39,7 +39,8 @@ const PARA_HEADER = /^## (p\d+) \| (.+)$/gm;
 /** YAML frontmatter at the top of a chapter or exercise file. Each `---` is alone on its line. */
 // [^\S\n] is whitespace on the same line, U+00A0 included, as parseChapterFrontmatter accepts it.
 export const FRONTMATTER_BLOCK = /^---[^\S\n]*\n(?:[\s\S]*?\n)??---[^\S\n]*(?:\n+|$)/;
-const CONTENT_LINE = /^(?:## p\d+ \||:::)/m;
+// Not the m flag: it would also start a line after U+2028 and U+2029, and the parser splits lines only at \n.
+const CONTENT_LINE = /(?:^|\n)(?:## p\d+ \||:::)/;
 
 /**
  * True when the frontmatter holds a paragraph heading or a ::: block: its closing line was not a bare ---, and a later

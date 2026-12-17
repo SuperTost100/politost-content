@@ -284,6 +284,21 @@ def test_a_python_only_space_does_not_open_a_frontmatter(tmp_path: Path) -> None
     load_smartbook_config(tmp_path)
 
 
+def test_rejects_swallowing_frontmatter_after_a_byte_order_mark(tmp_path: Path) -> None:
+    # The reader's TextDecoder drops the BOM, so it sees the frontmatter and refuses the book.
+    _write_bundle(
+        tmp_path, chapter_md="\ufeff---\nchapter: 1\ntitle: T\n---x\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n"
+    )
+    with pytest.raises(ValueError, match="frontmatter non si chiude"):
+        load_smartbook_config(tmp_path)
+
+
+@pytest.mark.parametrize("sep", ["\u2028", "\u2029"])
+def test_a_unicode_line_separator_does_not_start_a_frontmatter_line(tmp_path: Path, sep: str) -> None:
+    _write_bundle(tmp_path, chapter_md=f"---\nchapter: 1\ntitle: T{sep}:::note\n---\n\n## p1 | Uno\n\nTesto.\n")
+    load_smartbook_config(tmp_path)
+
+
 def test_accepts_closed_frontmatter_before_a_rule(tmp_path: Path) -> None:
     _write_bundle(tmp_path, chapter_md="---\nchapter: 1\ntitle: T\n---\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n")
     load_smartbook_config(tmp_path)
