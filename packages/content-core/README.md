@@ -16,7 +16,7 @@ Or download the `.tgz` and vendor it (`"@politost/content-core": "file:vendor/po
 
 The package ships TypeScript source (`exports` points to `src/index.ts`). Consumers need a bundler or `tsx`.
 
-In Node, `validateBundle`, `packBook`, `readPtsb` and `parsePtsbEntries` need a `DOMParser` to check SVG assets: set `(globalThis as { window?: unknown }).window ??= new JSDOM('').window` before the first call. Browsers have one already.
+In Node, `validateBundle`, `packBook`, `readPtsb` and `parsePtsbEntries` need a `DOMParser` to check SVG assets: set `(globalThis as { window?: unknown }).window ??= new JSDOM('').window` before the first call. Browsers have one already. content-core doesn't install `jsdom` for you, so add it to your own dependencies (`npm install jsdom`, plus `@types/jsdom` with TypeScript).
 
 > [!IMPORTANT]
 > The HTML from `renderContent` and `formulaRender` needs the KaTeX stylesheet from the same KaTeX version that content-core uses, currently `katex@^0.19.0`. Add that range to the app's own dependencies so npm installs a single copy, and import `katex/dist/katex.min.css` from it. A stylesheet from KaTeX 0.17 or older does not match the class names and breaks formula layout.

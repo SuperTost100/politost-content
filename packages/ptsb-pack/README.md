@@ -17,7 +17,7 @@ pip install -e packages/ptsb-pack
 ```bash
 ptsb-pack validate ./output
 ptsb-pack pack ./output --out libro.ptsb
-export PTSB_MASTER_SECRET=your-secret-min-32-chars
+export PTSB_MASTER_SECRET="<32 or more random characters>"
 ptsb-pack pack ./output --out libro.ptsb --encrypt --access licensed
 ptsb-pack inspect libro.ptsb
 ```
