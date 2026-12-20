@@ -54,6 +54,8 @@ CSS_URL = re.compile(r"url\(", re.IGNORECASE)
 CSS_URL_LEAD = re.compile(f"(?:{JS_SPACE}|\n)*['\"]?")
 # What JavaScript's trim() removes. Python's strip() also removes U+001C-U+001F and U+0085.
 JS_TRIM = "\t\n\v\f\r \u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff" + "".join(map(chr, range(0x2000, 0x200B)))
+# Where the target of url( ends: JavaScript's \s, a quote or the closing parenthesis.
+CSS_URL_END = JS_TRIM + ")'\""
 MAX_SVG_ERRORS = 20
 
 
@@ -74,7 +76,11 @@ def _css_errors(css: str, where: str) -> list[str]:
         # An index, not a slice of the rest: copying the rest at each url( made a 2 MiB file take seconds.
         j = CSS_URL_LEAD.match(css, match.end()).end()
         if not css.startswith("#", j):
-            errors.append(f"carica {css[j : j + 60]} in {where}")
+            # The target ends at ), a quote or a space, so the message shows the URL and nothing after it.
+            end = j
+            while end < len(css) and end - j < 60 and css[end] not in CSS_URL_END:
+                end += 1
+            errors.append(f"carica una risorsa esterna da url({css[j:end]}) in {where}")
             break
     return errors
 
