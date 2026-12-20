@@ -78,6 +78,15 @@ describe('svgAssetErrors', () => {
     assert.ok(result.errors.some((e) => e.startsWith('assets/evil.svg ')), result.errors.join('\n'));
   });
 
+  it('names the external URL alone in the message', () => {
+    assert.deepEqual(errorsFor(`<svg ${NS}><rect fill="url(https://example.com/x.svg#g) red"/></svg>`), [
+      'assets/a.svg carica una risorsa esterna da url(https://example.com/x.svg#g) in fill=',
+    ]);
+    assert.deepEqual(errorsFor(`<svg ${NS}><style>rect { fill: url( "//example.com/g" ) }</style></svg>`), [
+      'assets/a.svg carica una risorsa esterna da url(//example.com/g) in <style>',
+    ]);
+  });
+
   it('reads url() at the right place after text whose lower case is longer', () => {
     assert.deepEqual(errorsFor(`<svg ${NS}><style>/* İstanbul */ rect { fill: url(#g) }</style></svg>`), []);
   });

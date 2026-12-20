@@ -106,7 +106,10 @@ function checkCss(css: string, where: string, errors: Set<string>): void {
     while (j < css.length && /\s/.test(css[j])) j++;
     if (css[j] === '"' || css[j] === "'") j++;
     if (css[j] !== '#') {
-      errors.add(`carica ${css.slice(j, j + 60)} in ${where}`);
+      // The target ends at ), a quote or a space, so the message shows the URL and nothing after it.
+      let end = j;
+      while (end < css.length && end - j < 60 && !/[\s)'"]/.test(css[end])) end++;
+      errors.add(`carica una risorsa esterna da url(${css.slice(j, end)}) in ${where}`);
       return;
     }
   }

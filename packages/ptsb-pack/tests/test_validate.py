@@ -388,6 +388,25 @@ def test_refuses_utf16_without_a_byte_order_mark(tmp_path: Path, markup: str) ->
         load_smartbook_config(tmp_path)
 
 
+@pytest.mark.parametrize(
+    ("svg", "message"),
+    [
+        (
+            f'<svg {SVG_NS}><rect fill="url(https://example.com/x.svg#g) red"/></svg>',
+            "carica una risorsa esterna da url(https://example.com/x.svg#g) in fill=",
+        ),
+        (
+            f'<svg {SVG_NS}><style>rect {{ fill: url( "//example.com/g" ) }}</style></svg>',
+            "carica una risorsa esterna da url(//example.com/g) in <style>",
+        ),
+    ],
+)
+def test_names_the_external_url_alone_in_the_message(svg: str, message: str) -> None:
+    from ptsb_pack.validate import _svg_errors
+
+    assert _svg_errors(svg.encode()) == [message]
+
+
 def test_checks_an_svg_used_many_times_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from ptsb_pack import validate
 
