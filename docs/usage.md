@@ -64,4 +64,12 @@ warnings: []
 ]
 ```
 
+A book with `.svg` images needs a `DOMParser`, because content-core checks every SVG before it opens the book. Browsers have one. In Node, install `jsdom` and set its window before the first call, or `readPtsb` and `validateBundle` refuse every SVG:
+
+```ts
+import { JSDOM } from 'jsdom';
+
+(globalThis as { window?: unknown }).window ??= new JSDOM('').window;
+```
+
 `readPtsb` throws when the book is invalid. Show `book.warnings` to readers, especially when a book declares a newer format version. The other exports (`validateChapter`, `validateBundle`, `renderContent`, `packBook` and more) are listed in the [content-core README](../packages/content-core/README.md#exports).

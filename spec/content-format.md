@@ -116,7 +116,7 @@ Questo documento descrive il formato **1.4** (file `VERSION`, costante `CONTENT_
 
 | Versione | Cambiamenti |
 |----------|-------------|
-| 1.4 | Regole di validazione più strette, nessuna sintassi nuova: un blocco `:::image` va chiuso da `:::` sulla stessa riga o su quella dopo, il LaTeX tra `\(` `\)` e `\[` `\]` viene controllato come quello tra dollari, e il frontmatter finisce a una riga che contiene solo `---`. Un libro 1.3 che il lettore mostrava correttamente resta valido senza modifiche, a meno che il suo frontmatter contenga una riga che inizia con `## pN \|` o `:::`: quella riga va tolta dal frontmatter |
+| 1.4 | Regole di validazione più strette, nessuna sintassi nuova: un blocco `:::image` va chiuso da `:::` sulla stessa riga o su quella dopo, il LaTeX tra `\(` `\)` e `\[` `\]` viene controllato come quello tra dollari, il frontmatter finisce a una riga che contiene solo `---`, e un file `.svg` deve essere un disegno semplice, senza script né risorse esterne (vedi [Immagini](#immagini)). Un libro 1.3 che il lettore mostrava correttamente resta valido senza modifiche, con due eccezioni: una riga del frontmatter che inizia con `## pN \|` o `:::` va tolta dal frontmatter, e un `.svg` che il controllo descritto in [Immagini](#immagini) rifiuta va riesportato come SVG semplice, anche se nessun capitolo lo usa |
 | 1.3 | [Blocchi](#blocchi-definizioni-teoremi-esempi) `:::definition`, `:::theorem`, `:::proof`, `:::example`, `:::mistake`, `:::remark` nei capitoli. Un libro che li usa dichiara `"specVersion": "1.3"`. Un libro 1.2 resta valido senza modifiche |
 | 1.2 | Il testo dei capitoli è CommonMark (markdown-it): elenchi annidati, grassetto e corsivo negli elenchi, citazioni, blocchi di codice, linee orizzontali. Il markup lasciato dal generatore è un errore. `:::hint` mancante dà un avviso solo in `esercizi.md`. Un libro 1.1 resta valido se non contiene markup del generatore |
 | 1.1 | Campi opzionali `authors`, `version`, `specVersion` in `smartbook.json`. Un libro 1.0 resta valido senza modifiche |
@@ -253,6 +253,8 @@ Solo file in `assets/`. Niente URL esterni.
 Formati: `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`.
 
 `:::image{…}` sta a inizio riga e gli attributi finiscono sulla stessa riga. Il `:::` di chiusura sta da solo sulla riga dopo, oppure sulla stessa riga dopo la graffa (`:::image{…} :::`). Un'immagine senza chiusura resta testo e il validatore la rifiuta.
+
+Un file `.svg` deve essere un disegno semplice, perché un browser che lo apre come documento esegue gli script che contiene. Il validatore lo rifiuta se ha un `DOCTYPE`, un'istruzione `<?…?>` diversa da `<?xml …?>`, elementi che non disegnano (`script`, `foreignObject`, `a`, animazioni, elementi fuori dal namespace SVG), attributi `on…`, `href` che non cominciano con `#` (sulle `<image>` e sulle `<feImage>` è ammesso anche un `data:image/png`, `jpeg`, `webp` o `gif`), una barra rovesciata in un attributo o in uno `<style>`, oppure CSS con `@import`, `image-set(` o `url(…)` che non comincia con `#`. Il controllo vale per ogni SVG del pacchetto, anche per quelli che nessun capitolo usa. Per farlo content-core usa il `DOMParser` di `globalThis` o, se manca, quello di `globalThis.window`. In Node basta impostare `globalThis.window` con jsdom, lo stesso che serve a DOMPurify, oppure `globalThis.DOMParser`, e senza nessuno dei due ogni SVG viene rifiutato.
 
 ### Blocchi: definizioni, teoremi, esempi
 
@@ -439,7 +441,7 @@ Il validatore è `validateChapter` / `validateBundle` in content-core (`packages
 - paragrafi senza `## pN |`, formule con `id` incoerente, blocchi `:::` non chiusi;
 - un frontmatter che contiene un `## pN |` o un blocco `:::`: la riga di chiusura non era un `---` da solo, e il parser perderebbe il testo fino al `---` successivo;
 - blocchi come `:::theorem` con apertura o attributi non validi, `id` malformato o ripetuto fra blocchi con lo stesso nome, `kind` sbagliato, corpo vuoto, annidati fra loro o con `:::exercise`, `:::hint`, `:::solution`, oppure dentro `esercizi.md` o `esami.md`;
-- immagini senza `alt`, senza il `:::` di chiusura, fuori da `assets/` o mancanti nel pacchetto;
+- immagini senza `alt`, senza il `:::` di chiusura, fuori da `assets/` o mancanti nel pacchetto, e file `.svg` che possono eseguire script o caricare risorse esterne (vedi [Immagini](#immagini));
 - formule che KaTeX non sa leggere, scritte fra `$…$`, `$$…$$`, `\(…\)` o `\[…\]`: il validatore trova le formule come il lettore;
 - capitoli elencati in `smartbook.json` ma assenti, `id` non valido, metadati 1.1 con forma sbagliata;
 - **markup del generatore** in un capitolo, in `esercizi.md` o in `esami.md`: tag rimasti dall'output di un modello, come `</markdown>`, `</invoke>`, `<parameter name="…">`, `<function_calls>`, `antml:*`, `tool_use`, `tool_result`. È un errore in tutti i profili (`dev` e `ship`). Chi produce i file deve toglierli prima di esportare.

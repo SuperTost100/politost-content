@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ID_RE = re.compile(r"^[a-z0-9-]+$")
@@ -34,6 +35,101 @@ CONTENT_LINE = re.compile(r"(?:^|(?<=[\n\u2028\u2029]))## p[0-9]+ \||(?:^|(?<=\n
 TOOL_MARKUP = re.compile(
     r"</?(?:markdown|invoke|parameter|function_calls|antml:[\w-]+|tool_use|tool_result)(?=[\s/>])[^<>]*>", re.IGNORECASE
 )
+
+
+# Same rules as svgAsset.ts in content-core: only SVG elements that draw, references inside the file and
+# raster images embedded as data URLs. A browser that opens an SVG as a document runs its scripts.
+SVG_NS = "http://www.w3.org/2000/svg"
+SVG_ELEMENTS = {
+    "svg", "g", "defs", "symbol", "use", "title", "desc", "metadata", "style",
+    "path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
+    "text", "tspan", "textPath",
+    "clipPath", "mask", "pattern", "marker", "linearGradient", "radialGradient", "stop", "image", "filter",
+}  # fmt: skip
+SVG_FILTER_PRIMITIVE = re.compile(r"^fe[A-Z][A-Za-z]*$")
+SVG_RASTER_DATA_URL = re.compile(r"^data:image/(png|jpeg|webp|gif)[;,]", re.IGNORECASE)
+CSS_LOAD = re.compile(r"@import|image-set\(", re.IGNORECASE)
+CSS_URL = re.compile(r"url\(", re.IGNORECASE)
+# What may follow url( before the target: JavaScript's \s, as content-core skips it, and one quote.
+CSS_URL_LEAD = re.compile(f"(?:{JS_SPACE}|\n)*['\"]?")
+# What JavaScript's trim() removes. Python's strip() also removes U+001C-U+001F and U+0085.
+JS_TRIM = "\t\n\v\f\r \u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff" + "".join(map(chr, range(0x2000, 0x200B)))
+MAX_SVG_ERRORS = 20
+
+
+def _split_name(name: str) -> tuple[str | None, str]:
+    if name.startswith("{"):
+        ns, local = name[1:].split("}", 1)
+        return ns, local
+    return None, name
+
+
+def _css_errors(css: str, where: str) -> list[str]:
+    errors = []
+    if "\\" in css:
+        errors.append(f"ha un escape CSS (\\) in {where}")
+    if CSS_LOAD.search(css):
+        errors.append(f"carica un foglio di stile o un'immagine (@import o image-set) in {where}")
+    for match in CSS_URL.finditer(css):
+        # An index, not a slice of the rest: copying the rest at each url( made a 2 MiB file take seconds.
+        j = CSS_URL_LEAD.match(css, match.end()).end()
+        if not css.startswith("#", j):
+            errors.append(f"carica {css[j : j + 60]} in {where}")
+            break
+    return errors
+
+
+def _svg_errors(data: bytes) -> list[str]:
+    """Why an SVG is unsafe, one message each. Empty when it is safe."""
+    # As content-core decodes it: UTF-16 only after its byte-order mark, otherwise UTF-8 without its BOM.
+    utf16 = data[:2] in (b"\xff\xfe", b"\xfe\xff")
+    text = data.decode("utf-16" if utf16 else "utf-8-sig", errors="replace")
+    # XML never allows NUL, and content-core's parser refuses it. expat would also read "<\0?\0" as the start of
+    # a UTF-16 file and decode the text a second time.
+    if "\x00" in text:
+        return ["non è XML ben formato"]
+    # A DOCTYPE can declare entities, which hide text from the checks below.
+    if re.search(r"<!DOCTYPE", text, re.IGNORECASE):
+        return ["ha un DOCTYPE: esportalo come SVG semplice, senza"]
+    # An <?xml-stylesheet?> loads CSS from anywhere. Only the <?xml ...?> declaration is allowed.
+    if re.search(r"<\?(?!xml\s)", text):
+        return ["ha un'istruzione <?...?> diversa dalla dichiarazione XML"]
+    try:
+        # The DOCTYPE is refused above, so the file declares no entities to expand. Parse the same text the
+        # checks read, never the bytes: ElementTree would read a UTF-16 file without a BOM as UTF-16.
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return ["non è XML ben formato"]
+    if _split_name(root.tag) != (SVG_NS, "svg"):
+        return [f'deve cominciare con <svg xmlns="{SVG_NS}">']
+    errors: list[str] = []
+    for el in root.iter():
+        if len(errors) >= MAX_SVG_ERRORS:
+            break
+        ns, name = _split_name(el.tag)
+        if ns != SVG_NS or not (name in SVG_ELEMENTS or SVG_FILTER_PRIMITIVE.match(name)):
+            errors.append(
+                f"ha un elemento <{name}>, che un'immagine del libro non può contenere: esportalo come SVG semplice"
+            )
+            continue
+        if name == "style":
+            errors.extend(_css_errors("".join(el.itertext()), "<style>"))
+        for key, raw in el.attrib.items():
+            attr = _split_name(key)[1]
+            value = raw.strip(JS_TRIM)
+            if attr.lower().startswith("on"):
+                errors.append(f"ha un gestore di eventi ({attr})")
+            elif attr.lower() == "href":
+                # Lowercased, as content-core reads it. A backslash is refused here too, as in CSS.
+                if "\\" in value:
+                    errors.append(f"ha un escape CSS (\\) in {attr}=")
+                raster = name in ("image", "feImage") and SVG_RASTER_DATA_URL.match(value)
+                if not value.startswith("#") and not raster:
+                    errors.append(f'punta fuori dal file ({attr}="{value[:60]}")')
+            else:
+                # Presentation attributes such as fill are CSS too, so they get the same check as style=.
+                errors.extend(_css_errors(value, f"{attr}="))
+    return list(dict.fromkeys(errors))[:MAX_SVG_ERRORS]
 
 
 def _inside(root: Path, path: Path, label: str) -> Path:
@@ -170,6 +266,11 @@ def _required_assets(bundle_dir: Path, md_files: list[Path]) -> list[str]:
             if path not in available:
                 raise ValueError(f"{md.name}: asset mancante: {path}")
             _check_asset(path, available[path])
+            # A path in required already passed the check below, so an SVG used many times is parsed once.
+            if path.lower().endswith(".svg") and path not in required:
+                problems = _svg_errors((bundle_dir / path).read_bytes())
+                if problems:
+                    raise ValueError(f"{path} " + "; ".join(problems))
             if path not in required:
                 required.append(path)
     total = sum(available[path] for path in required)
