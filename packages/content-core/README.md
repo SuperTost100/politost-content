@@ -16,7 +16,7 @@ Or download the `.tgz` and vendor it (`"@politost/content-core": "file:vendor/po
 
 The package ships TypeScript source (`exports` points to `src/index.ts`). Consumers need a bundler or `tsx`.
 
-In Node, `validateBundle`, `packBook`, `readPtsb` and `parsePtsbEntries` need a `DOMParser` to check SVG assets: set `globalThis.window ??= new JSDOM('').window` before the first call. Browsers have one already.
+In Node, `validateBundle`, `packBook`, `readPtsb` and `parsePtsbEntries` need a `DOMParser` to check SVG assets: set `(globalThis as { window?: unknown }).window ??= new JSDOM('').window` before the first call. Browsers have one already.
 
 > [!IMPORTANT]
 > The HTML from `renderContent` and `formulaRender` needs the KaTeX stylesheet from the same KaTeX version that content-core uses, currently `katex@^0.19.0`. Add that range to the app's own dependencies so npm installs a single copy, and import `katex/dist/katex.min.css` from it. A stylesheet from KaTeX 0.17 or older does not match the class names and breaks formula layout.
@@ -85,7 +85,7 @@ To compare the two paths over real books, run `npm run test:corpus -- <folder>` 
 
   ```ts
   import { JSDOM } from 'jsdom';
-  globalThis.window ??= new JSDOM('').window;
+  (globalThis as { window?: unknown }).window ??= new JSDOM('').window;
   ```
 
 - **`packBook` packs only what the reader reads:** `smartbook.json`, the chapters it lists, `esercizi.md`, `esami.md`, `ide.json`, `grafici.json` and image assets under `assets/`. Any other file, such as a draft, a `README.md` or a `.DS_Store`, throws `File non previsti nel libro: …` with the paths.
