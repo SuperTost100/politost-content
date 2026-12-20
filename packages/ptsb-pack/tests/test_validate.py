@@ -338,6 +338,8 @@ SVG_NS = 'xmlns="http://www.w3.org/2000/svg"'
         (f'<svg {SVG_NS}><use href="#x\\y"/></svg>', "escape"),
         # content-core lowercases attribute names, so HREF is a reference too.
         (f'<svg {SVG_NS} xmlns:m="urn:m"><metadata m:HREF="label"/></svg>', "fuori dal file"),
+        # JavaScript's trim() keeps U+0085, so content-core reads this reference as "\x85#p".
+        (f'<svg {SVG_NS}><use href="&#x85;#p"/></svg>', "fuori dal file"),
     ],
 )
 def test_rejects_unsafe_svg(tmp_path: Path, svg: str, pattern: str) -> None:
@@ -384,6 +386,20 @@ def test_refuses_utf16_without_a_byte_order_mark(tmp_path: Path, markup: str) ->
     )
     with pytest.raises(ValueError, match="ben formato"):
         load_smartbook_config(tmp_path)
+
+
+def test_checks_an_svg_used_many_times_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ptsb_pack import validate
+
+    calls = []
+    monkeypatch.setattr(validate, "_svg_errors", lambda data: calls.append(data) or [])
+    _write_bundle(
+        tmp_path,
+        chapter_md="## p1 | Intro\n\n" + ':::image{src="assets/a.svg" alt="Fig"}\n:::\n\n' * 3,
+        assets={"assets/a.svg": f"<svg {SVG_NS}/>".encode()},
+    )
+    load_smartbook_config(tmp_path)
+    assert len(calls) == 1
 
 
 def test_svg_check_is_linear_in_local_url_references() -> None:

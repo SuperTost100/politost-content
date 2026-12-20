@@ -52,6 +52,8 @@ CSS_LOAD = re.compile(r"@import|image-set\(", re.IGNORECASE)
 CSS_URL = re.compile(r"url\(", re.IGNORECASE)
 # What may follow url( before the target: JavaScript's \s, as content-core skips it, and one quote.
 CSS_URL_LEAD = re.compile(f"(?:{JS_SPACE}|\n)*['\"]?")
+# What JavaScript's trim() removes. Python's strip() also removes U+001C-U+001F and U+0085.
+JS_TRIM = "\t\n\v\f\r \u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff" + "".join(map(chr, range(0x2000, 0x200B)))
 MAX_SVG_ERRORS = 20
 
 
@@ -114,7 +116,7 @@ def _svg_errors(data: bytes) -> list[str]:
             errors.extend(_css_errors("".join(el.itertext()), "<style>"))
         for key, raw in el.attrib.items():
             attr = _split_name(key)[1]
-            value = raw.strip()
+            value = raw.strip(JS_TRIM)
             if attr.lower().startswith("on"):
                 errors.append(f"ha un gestore di eventi ({attr})")
             elif attr.lower() == "href":
@@ -264,7 +266,8 @@ def _required_assets(bundle_dir: Path, md_files: list[Path]) -> list[str]:
             if path not in available:
                 raise ValueError(f"{md.name}: asset mancante: {path}")
             _check_asset(path, available[path])
-            if path.lower().endswith(".svg"):
+            # A path in required already passed the check below, so an SVG used many times is parsed once.
+            if path.lower().endswith(".svg") and path not in required:
                 problems = _svg_errors((bundle_dir / path).read_bytes())
                 if problems:
                     raise ValueError(f"{path} " + "; ".join(problems))

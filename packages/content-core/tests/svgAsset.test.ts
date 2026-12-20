@@ -52,6 +52,7 @@ describe('svgAssetErrors', () => {
     ['image-set()', `<svg ${NS}><rect style="fill: image-set('x.png' 1x)"/></svg>`, /@import|image-set/],
     ['a CSS escape in a stylesheet', `<svg ${NS}><style>rect { fill: \\75 rl(x) }</style></svg>`, /escape/],
     ['a backslash in a reference', `<svg ${NS}><use href="#x\\y"/></svg>`, /escape/],
+    ['a reference after U+0085, which trim() keeps', `<svg ${NS}><use href="&#x85;#p"/></svg>`, /fuori dal file/],
     ['a CSS escape in a presentation attribute', `<svg ${NS}><rect fill="\\75 rl(https://example.com/g)"/></svg>`, /escape/],
     ['a DOCTYPE', `<!DOCTYPE svg [<!ENTITY e "x">]><svg ${NS}/>`, /DOCTYPE/],
     ['an xml-stylesheet instruction', `<?xml-stylesheet href="https://example.com/a.css"?><svg ${NS}/>`, /<\?/],
