@@ -65,7 +65,7 @@ The [example book](examples/moto-rettilineo) has one chapter and passes both val
 content-core is not on npm. Each release has a tarball attached, which you pin by URL:
 
 ```bash
-npm install https://github.com/SuperTost100/politost-content/releases/download/content-core-v0.7.2/politost-content-core-0.7.2.tgz
+npm install https://github.com/SuperTost100/politost-content/releases/download/content-core-v0.8.0/politost-content-core-0.8.0.tgz
 ```
 
 The package ships TypeScript source, so use it with a bundler or `tsx`. Add `katex@^0.19.0` to your own dependencies and import its stylesheet, or formulas render wrongly. The [package README](packages/content-core/README.md) has the details.
@@ -73,7 +73,7 @@ The package ships TypeScript source, so use it with a bundler or `tsx`. Add `kat
 ptsb-pack needs Python 3.11 or newer. Install it from a tag:
 
 ```bash
-pip install "git+https://github.com/SuperTost100/politost-content.git@ptsb-pack-v1.2.0#subdirectory=packages/ptsb-pack"
+pip install "git+https://github.com/SuperTost100/politost-content.git@ptsb-pack-v2.0.0#subdirectory=packages/ptsb-pack"
 ```
 
 ## Usage

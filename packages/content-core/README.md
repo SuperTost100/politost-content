@@ -9,12 +9,14 @@ Spec: [`spec/content-format.md`](../../spec/content-format.md), format version i
 Each release has an npm tarball attached. Pin it by URL:
 
 ```bash
-npm install https://github.com/SuperTost100/politost-content/releases/download/content-core-v0.7.2/politost-content-core-0.7.2.tgz
+npm install https://github.com/SuperTost100/politost-content/releases/download/content-core-v0.8.0/politost-content-core-0.8.0.tgz
 ```
 
-Or download the `.tgz` and vendor it (`"@politost/content-core": "file:vendor/politost-content-core-0.7.2.tgz"`). Releases up to v0.2.1 had the package at the repository root, so `https://codeload.github.com/SuperTost100/politost-content/tar.gz/refs/tags/v0.2.1` still works for those.
+Or download the `.tgz` and vendor it (`"@politost/content-core": "file:vendor/politost-content-core-0.8.0.tgz"`). Releases up to v0.2.1 had the package at the repository root, so `https://codeload.github.com/SuperTost100/politost-content/tar.gz/refs/tags/v0.2.1` still works for those.
 
 The package ships TypeScript source (`exports` points to `src/index.ts`). Consumers need a bundler or `tsx`.
+
+In Node, `validateBundle`, `packBook`, `readPtsb` and `parsePtsbEntries` need a `DOMParser` to check SVG assets: set `globalThis.window ??= new JSDOM('').window` before the first call. Browsers have one already.
 
 > [!IMPORTANT]
 > The HTML from `renderContent` and `formulaRender` needs the KaTeX stylesheet from the same KaTeX version that content-core uses, currently `katex@^0.19.0`. Add that range to the app's own dependencies so npm installs a single copy, and import `katex/dist/katex.min.css` from it. A stylesheet from KaTeX 0.17 or older does not match the class names and breaks formula layout.
@@ -30,6 +32,7 @@ npm ci && npm test && npm run typecheck
 - `parseChapterMarkdown`, `parseExercises`, `validateChapter`, `validateBundle`
 - `renderContent`, `formulaRender`, `assetResolver`
 - `.ptsb` plain packages: `packBook`, `ptsbKind`, `safeUnzip`, `readPtsb`, `parsePtsbEntries`, `readPtsbManifest`. Encrypted packages are detected and refused. Decryption stays in the reader, since it needs the PoliTost platform
+- SVG assets: `svgAssetErrors`, `validateSvgAssets`
 - Types in `types/smartbook.ts`
 
 `readPtsb` and `parsePtsbEntries` return non-fatal validation notices in `bundle.warnings`. Display them to readers, especially when a book declares a newer content-format version. Invalid bundles still throw.
@@ -67,6 +70,28 @@ Skipping DOMPurify is safe for KaTeX output because of these conditions, and eac
 The same test file renders 48 hostile formulas (`tests/trustedMathAllowlist.ts`: `\href{javascript:…}`, `\unicode`, `\char`, `<script>` in `\text{}`, entity tricks, `\def` and `\newcommand` loops, odd `\color` values, huge `\rule` sizes, `\verb`, and more) and walks the parsed DOM of the trusted output with an allowlist of elements and attributes. 32 of them render without an error and take the trusted path; none produces an element, attribute or URL outside KaTeX's own.
 
 To compare the two paths over real books, run `npm run test:corpus -- <folder>` on a folder with one folder per book, such as `books/` in politost-books. It renders every chapter text, exercise and numbered formula both ways and fails if the DOMs differ in anything but what DOMPurify drops from KaTeX's output, which it lists. On the books in politost-books at 90813a7 (27,868 HTML pieces), DOMPurify drops only MathML that screen readers read and nobody sees: the `linebreak` attribute of `<mspace>` (2 times) and `<mover>` or `<munder>` nested directly in `<mi>` or `<mo>` (15 times, as in `\overset{\mathrm{def}}{=}`). The trusted output keeps them as KaTeX wrote them. The visible formula comes from KaTeX's HTML part, which is identical on both paths.
+
+## Changes in 0.8.0
+
+- **Content format 1.4.** `CONTENT_FORMAT_VERSION` is `1.4`. There is no new syntax, only stricter validation:
+  - an `:::image` block is closed by `:::` on the same line or on the next one;
+  - LaTeX between `\(` `\)` and `\[` `\]` is checked like LaTeX between dollars;
+  - a frontmatter ends only at a line that holds `---` alone, and a frontmatter that holds a `## pN |` heading or a `:::` block is an error, because its closing line was malformed and a later `---` rule closed it;
+  - an `.svg` asset can't contain script or load anything from outside the file.
+
+  A 1.3 book that the reader showed correctly stays valid, with two exceptions: a frontmatter line that starts with `## pN |` or `:::` has to go, and an `.svg` that contains script or loads external resources has to be exported again as a plain SVG, even when no chapter uses it. The five books in politost-books pass unchanged.
+- **Hostile text takes linear time.** Before, an opening that never closed (an image block, a link label, a run of backticks and 13 other patterns) made a scan run to the end of the text once per opening, so a 1 KB `.ptsb` could hold the reader for minutes. Parsing, validation, rendering and serialization now take time linear in the size of the text, and `tests/linearTime.test.ts` checks each of the 16 patterns on 1 MB of text.
+- **SVG check.** `validateBundle`, `packBook`, `readPtsb` and `parsePtsbEntries` refuse an SVG asset that can run script or load external resources. The rules are in the spec under "Immagini". The new exports `svgAssetErrors(path, bytes)` and `validateSvgAssets(assets)` run the same check. It parses with `DOMParser`, which browsers have. In Node, set a jsdom window before the first call, or every SVG is refused with a message that says why:
+
+  ```ts
+  import { JSDOM } from 'jsdom';
+  globalThis.window ??= new JSDOM('').window;
+  ```
+
+- **`packBook` packs only what the reader reads:** `smartbook.json`, the chapters it lists, `esercizi.md`, `esami.md`, `ide.json`, `grafici.json` and image assets under `assets/`. Any other file, such as a draft, a `README.md` or a `.DS_Store`, throws `File non previsti nel libro: …` with the paths.
+- **`safeUnzip` checks each file's CRC-32** and throws `Archivio ZIP corrotto: <path> non corrisponde al suo checksum` for a damaged archive. fflate 0.8.4 no longer throws there. File names are decoded as UTF-8 when the archive's UTF-8 flag is set, as fflate does.
+- **Smaller fixes.** Image markers escape `<` and `>`, so an `alt` text can't end the marker early, and a marker that isn't valid JSON stays text instead of throwing. `validateBundle` reports a chapter file named `toString`, `constructor` or `__proto__` as missing instead of throwing a `TypeError`.
+- **Dependencies:** dompurify 3.5.2, fflate 0.8.4, markdown-it 15.1.1.
 
 ## Changes in 0.7.2
 
