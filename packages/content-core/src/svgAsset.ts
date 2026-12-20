@@ -78,6 +78,8 @@ function svgReasons(text: string): string[] {
       if (attrName.startsWith('on')) {
         errors.add(`ha un gestore di eventi (${attr.name})`);
       } else if (attrName === 'href') {
+        // checkCss doesn't run on references, so the backslash rule is applied here too.
+        if (value.includes('\\')) errors.add(`ha un escape CSS (\\) in ${attr.name}=`);
         const raster = (name === 'image' || name === 'feImage') && RASTER_DATA_URL.test(value);
         if (!value.startsWith('#') && !raster) errors.add(`punta fuori dal file (${attr.name}="${value.slice(0, 60)}")`);
       } else {

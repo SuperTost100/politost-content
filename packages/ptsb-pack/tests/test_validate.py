@@ -316,6 +316,7 @@ def test_rejects_a_swallowed_heading_after_a_unicode_line_separator(tmp_path: Pa
 
 def test_accepts_closed_frontmatter_before_a_rule(tmp_path: Path) -> None:
     _write_bundle(tmp_path, chapter_md="---\nchapter: 1\ntitle: T\n---\n\n## p1 | Uno\n\nTesto.\n\n---\n\nAltro.\n")
+    load_smartbook_config(tmp_path)
 
 
 SVG_NS = 'xmlns="http://www.w3.org/2000/svg"'
@@ -334,6 +335,9 @@ SVG_NS = 'xmlns="http://www.w3.org/2000/svg"'
         (f'<?xml-stylesheet href="a.css"?><svg {SVG_NS}/>', "istruzione"),
         ("<svg/>", "<svg"),
         (f"<svg {SVG_NS}><rect></svg>", "ben formato"),
+        (f'<svg {SVG_NS}><use href="#x\\y"/></svg>', "escape"),
+        # content-core lowercases attribute names, so HREF is a reference too.
+        (f'<svg {SVG_NS} xmlns:m="urn:m"><metadata m:HREF="label"/></svg>', "fuori dal file"),
     ],
 )
 def test_rejects_unsafe_svg(tmp_path: Path, svg: str, pattern: str) -> None:
@@ -361,3 +365,35 @@ def test_accepts_a_plain_svg_drawing(tmp_path: Path) -> None:
         assets={"assets/a.svg": svg.encode("utf-8")},
     )
     load_smartbook_config(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<!DOCTYPE svg [<!ENTITY x "y">]><svg xmlns="http://www.w3.org/2000/svg">&x;</svg>',
+        '<?xml-stylesheet href="https://example.com/a.css"?><svg xmlns="http://www.w3.org/2000/svg"/>',
+    ],
+)
+def test_refuses_utf16_without_a_byte_order_mark(tmp_path: Path, markup: str) -> None:
+    # content-core reads a file without a BOM as UTF-8, so neither package may parse these bytes as UTF-16.
+    svg = ('<?xml version="1.0" encoding="UTF-16"?>' + markup).encode("utf-16-le")
+    _write_bundle(
+        tmp_path,
+        chapter_md='## p1 | Intro\n\n:::image{src="assets/a.svg" alt="Fig"}\n:::\n',
+        assets={"assets/a.svg": svg},
+    )
+    with pytest.raises(ValueError, match="ben formato"):
+        load_smartbook_config(tmp_path)
+
+
+def test_svg_check_is_linear_in_local_url_references() -> None:
+    import time
+
+    from ptsb_pack.validate import _svg_errors
+
+    # Just under the 2 MiB asset limit. Copying the rest of the CSS at each url( took 5 s here.
+    style = "url(#g)" * (1900 * 1024 // 7)
+    svg = f'<svg {SVG_NS}><rect style="{style}"/></svg>'.encode()
+    start = time.perf_counter()
+    assert _svg_errors(svg) == []
+    assert time.perf_counter() - start < 1.0

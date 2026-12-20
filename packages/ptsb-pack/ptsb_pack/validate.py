@@ -50,6 +50,8 @@ SVG_FILTER_PRIMITIVE = re.compile(r"^fe[A-Z][A-Za-z]*$")
 SVG_RASTER_DATA_URL = re.compile(r"^data:image/(png|jpeg|webp|gif)[;,]", re.IGNORECASE)
 CSS_LOAD = re.compile(r"@import|image-set\(", re.IGNORECASE)
 CSS_URL = re.compile(r"url\(", re.IGNORECASE)
+# What may follow url( before the target: JavaScript's \s, as content-core skips it, and one quote.
+CSS_URL_LEAD = re.compile(f"(?:{JS_SPACE}|\n)*['\"]?")
 MAX_SVG_ERRORS = 20
 
 
@@ -67,18 +69,23 @@ def _css_errors(css: str, where: str) -> list[str]:
     if CSS_LOAD.search(css):
         errors.append(f"carica un foglio di stile o un'immagine (@import o image-set) in {where}")
     for match in CSS_URL.finditer(css):
-        rest = css[match.end() :].lstrip()
-        if rest[:1] in ("'", '"'):
-            rest = rest[1:]
-        if not rest.startswith("#"):
-            errors.append(f"carica {rest[:60]} in {where}")
+        # An index, not a slice of the rest: copying the rest at each url( made a 2 MiB file take seconds.
+        j = CSS_URL_LEAD.match(css, match.end()).end()
+        if not css.startswith("#", j):
+            errors.append(f"carica {css[j : j + 60]} in {where}")
             break
     return errors
 
 
 def _svg_errors(data: bytes) -> list[str]:
     """Why an SVG is unsafe, one message each. Empty when it is safe."""
-    text = data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", errors="replace")
+    # As content-core decodes it: UTF-16 only after its byte-order mark, otherwise UTF-8 without its BOM.
+    utf16 = data[:2] in (b"\xff\xfe", b"\xfe\xff")
+    text = data.decode("utf-16" if utf16 else "utf-8-sig", errors="replace")
+    # XML never allows NUL, and content-core's parser refuses it. expat would also read "<\0?\0" as the start of
+    # a UTF-16 file and decode the text a second time.
+    if "\x00" in text:
+        return ["non è XML ben formato"]
     # A DOCTYPE can declare entities, which hide text from the checks below.
     if re.search(r"<!DOCTYPE", text, re.IGNORECASE):
         return ["ha un DOCTYPE: esportalo come SVG semplice, senza"]
@@ -86,8 +93,9 @@ def _svg_errors(data: bytes) -> list[str]:
     if re.search(r"<\?(?!xml\s)", text):
         return ["ha un'istruzione <?...?> diversa dalla dichiarazione XML"]
     try:
-        # The DOCTYPE is refused above, so the file declares no entities to expand.
-        root = ET.fromstring(data)
+        # The DOCTYPE is refused above, so the file declares no entities to expand. Parse the same text the
+        # checks read, never the bytes: ElementTree would read a UTF-16 file without a BOM as UTF-16.
+        root = ET.fromstring(text)
     except ET.ParseError:
         return ["non è XML ben formato"]
     if _split_name(root.tag) != (SVG_NS, "svg"):
@@ -109,7 +117,10 @@ def _svg_errors(data: bytes) -> list[str]:
             value = raw.strip()
             if attr.lower().startswith("on"):
                 errors.append(f"ha un gestore di eventi ({attr})")
-            elif attr == "href":
+            elif attr.lower() == "href":
+                # Lowercased, as content-core reads it. A backslash is refused here too, as in CSS.
+                if "\\" in value:
+                    errors.append(f"ha un escape CSS (\\) in {attr}=")
                 raster = name in ("image", "feImage") and SVG_RASTER_DATA_URL.match(value)
                 if not value.startswith("#") and not raster:
                     errors.append(f'punta fuori dal file ({attr}="{value[:60]}")')
