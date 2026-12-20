@@ -77,11 +77,11 @@ To compare the two paths over real books, run `npm run test:corpus -- <folder>` 
   - an `:::image` block is closed by `:::` on the same line or on the next one;
   - LaTeX between `\(` `\)` and `\[` `\]` is checked like LaTeX between dollars;
   - a frontmatter ends only at a line that holds `---` alone, and a frontmatter that holds a `## pN |` heading or a `:::` block is an error, because its closing line was malformed and a later `---` rule closed it;
-  - an `.svg` asset can't contain script or load anything from outside the file.
+  - an `.svg` asset must be a plain drawing, with no script and nothing loaded from outside the file.
 
-  A 1.3 book that the reader showed correctly stays valid, with two exceptions: a frontmatter line that starts with `## pN |` or `:::` has to go, and an `.svg` that contains script or loads external resources has to be exported again as a plain SVG, even when no chapter uses it. The five books in politost-books pass unchanged.
+  A 1.3 book that the reader showed correctly stays valid, with two exceptions: a frontmatter line that starts with `## pN |` or `:::` has to go, and an `.svg` that the SVG check refuses has to be exported again as a plain SVG, even when no chapter uses it. The five books in politost-books pass unchanged.
 - **Hostile text takes linear time.** Before, an opening that never closed (an image block, a link label, a run of backticks and 13 other patterns) made a scan run to the end of the text once per opening, so a 1 KB `.ptsb` could hold the reader for minutes. Parsing, validation, rendering and serialization now take time linear in the size of the text, and `tests/linearTime.test.ts` checks each of the 16 patterns on 1 MB of text.
-- **SVG check.** `validateBundle`, `packBook`, `readPtsb` and `parsePtsbEntries` refuse an SVG asset that can run script or load external resources. The rules are in the spec under "Immagini". The new exports `svgAssetErrors(path, bytes)` and `validateSvgAssets(assets)` run the same check. It parses with `DOMParser`, which browsers have. In Node, set a jsdom window before the first call, or every SVG is refused with a message that says why:
+- **SVG check.** `validateBundle`, `packBook`, `readPtsb` and `parsePtsbEntries` refuse an SVG asset that isn't a plain drawing: one that can run script, loads anything from outside the file, or has elements, `href`s or CSS outside the allowed set. The full rules are in the spec under "Immagini". The new exports `svgAssetErrors(path, bytes)` and `validateSvgAssets(assets)` run the same check. It parses with `DOMParser`, which browsers have. In Node, set a jsdom window before the first call, or every SVG is refused with a message that says why:
 
   ```ts
   import { JSDOM } from 'jsdom';
