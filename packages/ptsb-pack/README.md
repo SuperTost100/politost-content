@@ -7,7 +7,7 @@ Spec: [`spec/content-format.md`](../../spec/content-format.md) · Dettaglio bina
 ## Installazione
 
 ```bash
-pip install "git+https://github.com/SuperTost100/politost-content.git@ptsb-pack-v1.2.0#subdirectory=packages/ptsb-pack"
+pip install "git+https://github.com/SuperTost100/politost-content.git@ptsb-pack-v2.0.0#subdirectory=packages/ptsb-pack"
 # oppure, da un clone
 pip install -e packages/ptsb-pack
 ```
@@ -17,7 +17,8 @@ pip install -e packages/ptsb-pack
 ```bash
 ptsb-pack validate ./output
 ptsb-pack pack ./output --out libro.ptsb
-export PTSB_MASTER_SECRET=your-secret-min-32-chars
+# Un secret nuovo di 64 caratteri (il minimo è 32). Per i libri della piattaforma usa il suo secret, sempre lo stesso.
+export PTSB_MASTER_SECRET="$(openssl rand -hex 32)"
 ptsb-pack pack ./output --out libro.ptsb --encrypt --access licensed
 ptsb-pack inspect libro.ptsb
 ```
