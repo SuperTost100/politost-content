@@ -192,7 +192,7 @@ function texError(tex: string, displayMode: boolean, cache: LatexCache): string 
  */
 function validateLatex(latex: string, context: string, findings: string[], cache: LatexCache): void {
   const formulas = mathInText(latex);
-  for (const { tex, display } of formulas.filter((f) => f.display)) {
+  for (const { tex } of formulas.filter((f) => f.display)) {
     const error = texError(tex, true, cache);
     if (error !== null) findings.push(`${context}: LaTeX display invalido — ${error}`);
   }
