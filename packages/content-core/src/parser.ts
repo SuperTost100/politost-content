@@ -486,7 +486,8 @@ export interface SolutionSpan {
 
 /**
  * The `:::solution` block that ends an example's body, or null. It must be at the top level of the body,
- * closed, and followed only by blank lines; any other `:::solution` stays where it is, as text.
+ * closed, with both fences bare in the source, and followed only by blank lines; any other
+ * `:::solution` stays where it is, as text.
  * `lines` is the body without the example's own opening and closing lines, `blanked` the same with code
  * blanked.
  */
@@ -497,7 +498,8 @@ export function findExampleSolution(lines: string[], blanked: string[] = lines):
     if (opensNested(blanked[i])) {
       const close = findBoxClose(blanked, i + 1);
       if (close === -1) return null;
-      found = SOLUTION_OPEN.test(blanked[i]) ? { open: i, close } : null;
+      // Read in the source too: code after either fence is blanked away, and taking the block would drop it.
+      found = SOLUTION_OPEN.test(lines[i]) && BOX_CLOSE.test(lines[close]) ? { open: i, close } : null;
       i = close + 1;
       continue;
     }

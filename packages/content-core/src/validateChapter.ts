@@ -310,6 +310,7 @@ function validateBoxes(raw: string, blankedRaw: string, errors: string[], warnin
     const solution = span.name === 'example' ? findExampleSolution(lines.slice(from, to), body) : null;
     if (solution) {
       found[found.length - 1].solution = true;
+      if (!lines.slice(from, from + solution.open).some((line) => line.trim())) errors.push(`${at}: enunciato vuoto prima di :::solution`);
       if (!lines.slice(from + solution.open + 1, from + solution.close).some((line) => line.trim())) {
         errors.push(`Riga ${from + solution.open + 1}: :::solution: corpo vuoto`);
       }

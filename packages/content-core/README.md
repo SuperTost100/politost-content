@@ -74,14 +74,15 @@ To compare the two paths over real books, run `npm run test:corpus -- <folder>` 
 ## Changes in 0.9.0
 
 - **Content format 1.5.** `CONTENT_FORMAT_VERSION` is `1.5`. An `:::example` can end with a `:::solution` block that holds its worked solution, so the reader can show the statement and fold the solution under it. The rules are in the spec under "Svolgimento degli esempi". A 1.4 book stays valid unchanged.
+- **Publish the reader first.** `readPtsb` and `parsePtsbEntries` in 0.8.0 and older refuse a whole `.ptsb` that uses `:::solution`, with `Riga N: :::solution non ammesso dentro :::example`. Chapter text read directly still shows the example whole. So a book that uses the block goes out only after a reader with 0.9.0 is published.
 - `parseContentBlocks` puts that block in a new field of the example's `BoxBlock`, and `blocks` then holds only the statement:
 
   ```ts
   solution?: { blocks: ContentBlock[] }; // example only: the :::solution block that ends it
   ```
 
-  An example without the block parses as before, and so does a `:::solution` that isn't the last thing in the example: it stays text, as in 0.8.0.
-- `validateChapter` accepts that block and reports one with attributes, one that isn't last, a second one and an empty one. A `:::solution` in any other box is still an error. `ChapterBox` has `solution: true` on an example with the block, and `validateBundle` warns when such a book declares a `specVersion` older than 1.5.
+  An example without the block parses as before, and so does a `:::solution` that isn't the last thing in the example or has other text on its opening or closing line: it stays text, as in 0.8.0.
+- `validateChapter` accepts that block and reports one with attributes or other text on its opening or closing line, one that isn't last, a second one, an empty one, and an example with no statement before it. A `:::solution` in any other box is still an error. `ChapterBox` has `solution: true` on an example with the block, and `validateBundle` warns when such a book declares a `specVersion` older than 1.5.
 - New type export `BoxSolution`.
 
 ## Changes in 0.8.0

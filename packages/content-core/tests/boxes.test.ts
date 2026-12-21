@@ -486,6 +486,12 @@ describe('example solutions (content format 1.5)', () => {
     const [code] = boxes(parseContentBlocks(':::example\n```\n:::solution\n```\n:::solution\nS.\n:::\n\n:::'));
     assert.equal(plain(code.solution!.blocks), 'S.');
     assert.deepEqual(code.blocks.map((b) => b.type), ['code']);
+    // Code after either fence would be lost with the fence, so that block stays text with its code.
+    for (const body of [':::example\nA.\n:::solution `x`\nS.\n:::\n:::', ':::example\nA.\n:::solution\nS.\n::: `x`\n:::']) {
+      const [ex] = boxes(parseContentBlocks(body));
+      assert.equal(ex.solution, undefined);
+      assert.match(plain(ex.blocks), /<code>x<\/code>/);
+    }
   });
 
   it('validates a solved example without findings, and keeps its formula in the chapter', async () => {
@@ -504,6 +510,9 @@ describe('example solutions (content format 1.5)', () => {
     assert.deepEqual(errorsOf(':::example\nA.\n:::solution\nS.\n:::\n:::solution\nT.\n:::\n:::'), [misplaced]);
     assert.deepEqual(errorsOf(':::example\nA.\n:::solution{x="1"}\nS.\n:::\n:::'), [misplaced]);
     assert.deepEqual(errorsOf(':::example\nA.\n:::solution\n\n:::\n:::'), ['Riga 10: :::solution: corpo vuoto']);
+    assert.deepEqual(errorsOf(':::example\n\n:::solution\nS.\n:::\n:::'), ['Riga 8: :::example: enunciato vuoto prima di :::solution']);
+    assert.deepEqual(errorsOf(':::example\nA.\n:::solution `x`\nS.\n:::\n:::'), [misplaced]);
+    assert.deepEqual(errorsOf(':::example\nA.\n:::solution\nS.\n::: `x`\n:::'), [misplaced]);
     assert.deepEqual(errorsOf(':::remark\nA.\n:::solution\nS.\n:::\n:::'), ['Riga 10: :::solution non ammesso dentro :::remark']);
     assert.deepEqual(errorsOf(':::example\nA.\n:::solution\n:::remark\nR.\n:::\n:::\n:::'), [
       'Riga 11: :::remark dentro :::example, i blocchi non si annidano',

@@ -116,7 +116,7 @@ Questo documento descrive il formato **1.5** (file `VERSION`, costante `CONTENT_
 
 | Versione | Cambiamenti |
 |----------|-------------|
-| 1.5 | [Svolgimento degli esempi](#svolgimento-degli-esempi): un `:::example` può finire con un blocco `:::solution` che contiene la soluzione svolta, e il lettore lo mostra chiuso sotto l'enunciato. Un libro che lo usa dichiara `"specVersion": "1.5"`. Un libro 1.4 resta valido senza modifiche |
+| 1.5 | [Svolgimento degli esempi](#svolgimento-degli-esempi): un `:::example` può finire con un blocco `:::solution` che contiene la soluzione svolta, e il lettore lo mostra chiuso sotto l'enunciato. Un libro che lo usa dichiara `"specVersion": "1.5"` e si pubblica solo dopo il lettore che lo conosce, perché un lettore 1.4 rifiuta il suo pacchetto `.ptsb` (vedi [Lettori più vecchi](#lettori-più-vecchi)). Un libro 1.4 resta valido senza modifiche |
 | 1.4 | Regole di validazione più strette, nessuna sintassi nuova: un blocco `:::image` va chiuso da `:::` sulla stessa riga o su quella dopo, il LaTeX tra `\(` `\)` e `\[` `\]` viene controllato come quello tra dollari, il frontmatter finisce a una riga che contiene solo `---`, e un file `.svg` deve essere un disegno semplice, senza script né risorse esterne (vedi [Immagini](#immagini)). Un libro 1.3 che il lettore mostrava correttamente resta valido senza modifiche, con due eccezioni: una riga del frontmatter che inizia con `## pN \|` o `:::` va tolta dal frontmatter, e un `.svg` che il controllo descritto in [Immagini](#immagini) rifiuta va riesportato come SVG semplice, anche se nessun capitolo lo usa |
 | 1.3 | [Blocchi](#blocchi-definizioni-teoremi-esempi) `:::definition`, `:::theorem`, `:::proof`, `:::example`, `:::mistake`, `:::remark` nei capitoli. Un libro che li usa dichiara `"specVersion": "1.3"`. Un libro 1.2 resta valido senza modifiche |
 | 1.2 | Il testo dei capitoli è CommonMark (markdown-it): elenchi annidati, grassetto e corsivo negli elenchi, citazioni, blocchi di codice, linee orizzontali. Il markup lasciato dal generatore è un errore. `:::hint` mancante dà un avviso solo in `esercizi.md`. Un libro 1.1 resta valido se non contiene markup del generatore |
@@ -333,7 +333,8 @@ $$a = g\,(\sin\theta - \mu_d\cos\theta)$$
 :::
 ```
 
-- L'apertura è `:::solution` da sola sulla riga, senza attributi.
+- L'enunciato viene prima e non può essere vuoto.
+- L'apertura è `:::solution` da sola sulla riga, senza attributi, e anche il suo `:::` di chiusura sta da solo sulla riga.
 - Un esempio ha al massimo un `:::solution`, e dopo il suo `:::` di chiusura vengono solo righe vuote e il `:::` dell'esempio.
 - Il corpo della soluzione segue le regole del [corpo](#corpo) degli altri blocchi: non può essere vuoto e può contenere `:::formula` e `:::image`, ma non altri blocchi.
 - Un esempio senza `:::solution` resta com'era: il lettore lo mostra tutto.
@@ -349,7 +350,12 @@ Un blocco senza `:::` di chiusura è un errore che indica la riga di apertura. I
 
 Un lettore che conosce solo il formato 1.2 mostra l'avviso sulla versione più nuova (vedi [Versioni](#versioni)) e apre il libro. Le righe `:::theorem{…}`, `:::proof` e `:::` compaiono come testo nel paragrafo, il testo dei blocchi resta tutto e le formule numerate al loro interno restano nel formulario.
 
-Un lettore del formato 1.3 o 1.4 mostra lo stesso avviso per un libro 1.5. Un esempio con `:::solution` resta un riquadro intero, con l'enunciato e la soluzione aperti uno dopo l'altro: le righe `:::solution` e `:::` della soluzione compaiono come testo dentro l'esempio, e nessuna parte del testo va persa.
+Un lettore del formato 1.3 o 1.4 (content-core 0.8.0 o precedente) tratta un libro 1.5 che usa `:::solution` in due modi diversi, a seconda di come gli arriva:
+
+- **Testo dei capitoli letto direttamente**, come i libri inclusi nel lettore: l'esempio resta un riquadro intero, con l'enunciato e la soluzione aperti uno dopo l'altro. Le righe `:::solution` e `:::` della soluzione compaiono come testo dentro l'esempio, e nessuna parte del testo va persa.
+- **Pacchetto `.ptsb`**, aperto con `readPtsb` o `parsePtsbEntries`: il validatore di quel lettore segnala ogni `:::solution` come `Riga N: :::solution non ammesso dentro :::example` e il lettore rifiuta tutto il libro, senza mostrarne nessun capitolo.
+
+Per questo un libro che usa `:::solution` si pubblica solo dopo che è uscito il lettore con content-core 0.9.0 o successivo.
 
 ---
 
@@ -466,7 +472,7 @@ Il validatore è `validateChapter` / `validateBundle` in content-core (`packages
 - paragrafi senza `## pN |`, formule con `id` incoerente, blocchi `:::` non chiusi;
 - un frontmatter che contiene un `## pN |` o un blocco `:::`: la riga di chiusura non era un `---` da solo, e il parser perderebbe il testo fino al `---` successivo;
 - blocchi come `:::theorem` con apertura o attributi non validi, `id` malformato o ripetuto fra blocchi con lo stesso nome, `kind` sbagliato, corpo vuoto, annidati fra loro o con `:::exercise`, `:::hint`, `:::solution` (tranne il `:::solution` finale di un esempio), oppure dentro `esercizi.md` o `esami.md`;
-- un `:::solution` in un esempio con attributi, non in fondo, ripetuto o con il corpo vuoto;
+- un `:::solution` in un esempio con attributi o altro testo sulle righe di apertura e chiusura, non in fondo, ripetuto o con il corpo vuoto, e un esempio con `:::solution` ma senza enunciato prima;
 - immagini senza `alt`, senza il `:::` di chiusura, fuori da `assets/` o mancanti nel pacchetto, e file `.svg` che possono eseguire script o caricare risorse esterne (vedi [Immagini](#immagini));
 - formule che KaTeX non sa leggere, scritte fra `$…$`, `$$…$$`, `\(…\)` o `\[…\]`: il validatore trova le formule come il lettore;
 - capitoli elencati in `smartbook.json` ma assenti, `id` non valido, metadati 1.1 con forma sbagliata;
