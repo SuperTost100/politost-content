@@ -475,6 +475,41 @@ export function scanBoxes(lines: string[], blanked: string[] = lines): BoxSpan[]
   return spans;
 }
 
+/** The opening of an example's worked solution (content format 1.5): `:::solution` alone on its line. */
+export const SOLUTION_OPEN = /^:::solution[ \t]*$/;
+
+/** Lines of an example's `:::solution` block: the opening line and its closing `:::`. */
+export interface SolutionSpan {
+  open: number;
+  close: number;
+}
+
+/**
+ * The `:::solution` block that ends an example's body, or null. It must be at the top level of the body,
+ * closed, with both fences bare in the source, and followed only by blank lines; any other
+ * `:::solution` stays where it is, as text.
+ * `lines` is the body without the example's own opening and closing lines, `blanked` the same with code
+ * blanked.
+ */
+export function findExampleSolution(lines: string[], blanked: string[] = lines): SolutionSpan | null {
+  let found: SolutionSpan | null = null;
+  let i = 0;
+  while (i < blanked.length) {
+    if (opensNested(blanked[i])) {
+      const close = findBoxClose(blanked, i + 1);
+      if (close === -1) return null;
+      // Read in the source too: code after either fence is blanked away, and taking the block would drop it.
+      found = SOLUTION_OPEN.test(lines[i]) && BOX_CLOSE.test(lines[close]) ? { open: i, close } : null;
+      i = close + 1;
+      continue;
+    }
+    // Blank in the source: a code block, blanked for fence matching, is text after the solution.
+    if (lines[i].trim()) found = null;
+    i++;
+  }
+  return found;
+}
+
 /** True when the text has a box opening line, ignoring code. Pass text with code blanked. */
 export function hasBoxOpening(blankedText: string): boolean {
   return blankedText.split('\n').some((line) => BOX_OPEN.test(line));

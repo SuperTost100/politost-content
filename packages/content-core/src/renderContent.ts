@@ -6,6 +6,7 @@ import {
   IMAGE_MARKER_SOURCE,
   THEOREM_KINDS,
   boxEnd,
+  findExampleSolution,
   hasBoxOpening,
   normalizeNewlines,
   scanBoxes,
@@ -321,10 +322,16 @@ export interface BoxBlock {
   blocks: ContentBlock[];
   /** The `:::proof` that follows a theorem with only blank lines between. */
   proof?: BoxProof;
+  /** Only on an example: the `:::solution` block that ends it, its worked solution. `blocks` is then the statement. */
+  solution?: BoxSolution;
 }
 
 export interface BoxProof {
   title?: InlineSegment[];
+  blocks: ContentBlock[];
+}
+
+export interface BoxSolution {
   blocks: ContentBlock[];
 }
 
@@ -589,13 +596,14 @@ export function parseContentBlocks(content: string, options: RenderOptions = {})
   if (!hasBoxOpening(blanked)) return parseFlowBlocks(content, trusted);
 
   const lines = text.split('\n');
+  const blankedLines = blanked.split('\n');
   const slice = (from: number, to: number) => lines.slice(from, to).join('\n');
   const blocks: ContentBlock[] = [];
   let cursor = 0;
-  for (const span of scanBoxes(lines, blanked.split('\n'))) {
+  for (const span of scanBoxes(lines, blankedLines)) {
     blocks.push(...parseFlowBlocks(slice(cursor, span.open), trusted));
     const kind = span.attrs.kind;
-    const { title, blocks: inner } = boxContent(span, lines, trusted);
+    const { title, blocks: inner, solution } = boxContent(span, lines, blankedLines, trusted);
     blocks.push({
       type: 'box',
       box: span.name,
@@ -603,7 +611,8 @@ export function parseContentBlocks(content: string, options: RenderOptions = {})
       ...(span.name !== 'proof' && span.attrs.id ? { id: span.attrs.id } : {}),
       ...(title ? { title } : {}),
       blocks: inner,
-      ...(span.proof ? { proof: boxContent(span.proof, lines, trusted) } : {}),
+      ...(span.proof ? { proof: boxContent(span.proof, lines, blankedLines, trusted) } : {}),
+      ...(solution ? { solution } : {}),
     });
     cursor = boxEnd(span, lines.length);
   }
@@ -614,13 +623,26 @@ export function parseContentBlocks(content: string, options: RenderOptions = {})
 const isTheoremKind = (value: string | undefined): value is TheoremKind =>
   (THEOREM_KINDS as readonly (string | undefined)[]).includes(value);
 
-/** Title and body of a box. An unclosed box takes every line to the end of `lines`. */
-function boxContent(span: BoxSpan, lines: string[], trusted: boolean): BoxProof {
-  const body = lines.slice(span.open + 1, span.close === -1 ? lines.length : span.close).join('\n');
+/**
+ * Title and body of a box. An unclosed box takes every line to the end of `lines`. An example that ends
+ * with a `:::solution` block has its statement in `blocks` and the solution apart.
+ */
+function boxContent(
+  span: BoxSpan,
+  lines: string[],
+  blanked: string[],
+  trusted: boolean,
+): BoxProof & { solution?: BoxSolution } {
+  const end = span.close === -1 ? lines.length : span.close;
+  const bodyLines = lines.slice(span.open + 1, end);
+  const parse = (from: number, to: number) =>
+    parseContentBlocks(bodyLines.slice(from, to).join('\n'), { mathTrusted: trusted });
+  const solution = span.name === 'example' ? findExampleSolution(bodyLines, blanked.slice(span.open + 1, end)) : null;
   const title = span.attrs.title?.trim();
   return {
     ...(title ? { title: [{ type: 'text' as const, html: latexInTextSafe(title, trusted) }] } : {}),
-    blocks: parseContentBlocks(body, { mathTrusted: trusted }),
+    blocks: parse(0, solution ? solution.open : bodyLines.length),
+    ...(solution ? { solution: { blocks: parse(solution.open + 1, solution.close) } } : {}),
   };
 }
 

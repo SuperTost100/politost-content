@@ -52,7 +52,12 @@ function timed(fn: () => unknown): number {
 // budget on linear steps whose cost is markdown-it's own, so the absolute limit alone fails at random.
 const QUARTER_RATIO_LIMIT = 8;
 
-function steps(text: string, mods: Record<string, any>): [string, () => unknown][] {
+type Mods = typeof import('../src/parser.ts') &
+  typeof import('../src/renderContent.ts') &
+  typeof import('../src/validateChapter.ts') &
+  typeof import('../src/serializeChapter.ts');
+
+function steps(text: string, mods: Mods): [string, () => unknown][] {
   const {
     parseChapterMarkdown,
     parseExercises,
