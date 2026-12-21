@@ -451,3 +451,81 @@ describe('box blocks: Analisi Matematica 2, chapter 1, sections p3 and p5 conver
     assert.equal(r.boxes.length, 14);
   });
 });
+
+describe('example solutions (content format 1.5)', () => {
+  const solved = ':::example{id="1.1" title="blocco"}\nSiano $m = 2$ kg.\n\n:::solution\n**1. Forze.** $F = ma$.\n\n:::formula{id="1.1" label="Moto"}\n$$a = F/m$$\n:::\n:::\n:::';
+
+  it('splits an example into its statement and the solution block that ends it', async () => {
+    const { parseContentBlocks, parseChapterMarkdown } = await load();
+    const [example] = boxes(parseContentBlocks(parseChapterMarkdown(chapter(solved), 1).paragraphs[0].content));
+    assert.match(plain(example.blocks), /^Siano /);
+    assert.doesNotMatch(plain(example.blocks), /solution|Forze|\(1\.1\)/);
+    assert.ok(example.solution);
+    assert.deepEqual(example.solution.blocks.map((b) => b.type), ['p', 'formula']);
+    assert.match(plain(example.solution.blocks), /F = ma.*\|\(1\.1\)$/);
+  });
+
+  it('keeps an example without the block whole, and a solution that is not last as text', async () => {
+    const { parseContentBlocks } = await load();
+    const [plainExample] = boxes(parseContentBlocks(':::example\nA.\n\nB.\n:::'));
+    assert.equal(plainExample.solution, undefined);
+    assert.equal(plain(plainExample.blocks), 'A.|B.');
+
+    const [middle] = boxes(parseContentBlocks(':::example\nA.\n:::solution\nS.\n:::\nB.\n:::'));
+    assert.equal(middle.solution, undefined);
+    assert.equal(plain(middle.blocks), 'A.\n:::solution\nS.\n:::\nB.');
+  });
+
+  it('takes the solution only in an example, and only as a bare :::solution line', async () => {
+    const { parseContentBlocks } = await load();
+    const [remark] = boxes(parseContentBlocks(':::remark\nA.\n:::solution\nS.\n:::\n:::'));
+    assert.equal(remark.solution, undefined);
+    const [withAttrs] = boxes(parseContentBlocks(':::example\nA.\n:::solution{x="1"}\nS.\n:::\n:::'));
+    assert.equal(withAttrs.solution, undefined);
+    // Trailing blank lines and a code block before it do not matter; a `:::solution` inside code is text.
+    const [code] = boxes(parseContentBlocks(':::example\n```\n:::solution\n```\n:::solution\nS.\n:::\n\n:::'));
+    assert.equal(plain(code.solution!.blocks), 'S.');
+    assert.deepEqual(code.blocks.map((b) => b.type), ['code']);
+  });
+
+  it('validates a solved example without findings, and keeps its formula in the chapter', async () => {
+    const { validateChapter, parseChapterMarkdown } = await load();
+    const r = validateChapter(chapter(solved), 1, { profile: 'dev' });
+    assert.deepEqual({ errors: r.errors, warnings: r.warnings }, { errors: [], warnings: [] });
+    assert.deepEqual(r.boxes, [{ name: 'example', id: '1.1', line: 8, solution: true }]);
+    assert.deepEqual(parseChapterMarkdown(chapter(solved), 1).formulas.map((f) => f.id), ['1.1']);
+  });
+
+  it('reports a solution that is not last, a second one, an empty one, and one outside an example', async () => {
+    const { validateChapter } = await load();
+    const errorsOf = (body: string) => validateChapter(chapter(body), 1, { profile: 'dev' }).errors;
+    const misplaced = "Riga 10: :::solution va da solo sulla riga, una sola volta e in fondo all'esempio";
+    assert.deepEqual(errorsOf(':::example\nA.\n:::solution\nS.\n:::\nB.\n:::'), [misplaced]);
+    assert.deepEqual(errorsOf(':::example\nA.\n:::solution\nS.\n:::\n:::solution\nT.\n:::\n:::'), [misplaced]);
+    assert.deepEqual(errorsOf(':::example\nA.\n:::solution{x="1"}\nS.\n:::\n:::'), [misplaced]);
+    assert.deepEqual(errorsOf(':::example\nA.\n:::solution\n\n:::\n:::'), ['Riga 10: :::solution: corpo vuoto']);
+    assert.deepEqual(errorsOf(':::remark\nA.\n:::solution\nS.\n:::\n:::'), ['Riga 10: :::solution non ammesso dentro :::remark']);
+    assert.deepEqual(errorsOf(':::example\nA.\n:::solution\n:::remark\nR.\n:::\n:::\n:::'), [
+      'Riga 11: :::remark dentro :::example, i blocchi non si annidano',
+    ]);
+  });
+
+  it('warns when a book with solutions declares a format older than 1.5', async () => {
+    const { validateBundle } = await load();
+    const config = (specVersion?: string) => ({
+      id: 'libro',
+      ...(specVersion ? { specVersion } : {}),
+      chapters: [{ id: 'uno', number: 1, file: '01.md' }],
+      sections: Object.fromEntries(
+        ['smartbook', 'formulario', 'esercizi', 'esami', 'ide', 'grafici', 'risposte'].map((k) => [k, { enabled: true, label: k }]),
+      ),
+    });
+    const files = { '01.md': '## p1 | Uno\n\n:::example\nA.\n\n:::solution\nS.\n:::\n:::\n' };
+    for (const spec of [undefined, '1.3', '1.4']) {
+      assert.deepEqual(validateBundle(config(spec), files).warnings, [
+        'smartbook.json: i capitoli usano :::solution negli esempi, che chiede specVersion "1.5" o successiva',
+      ]);
+    }
+    assert.deepEqual(validateBundle(config('1.5'), files).warnings, []);
+  });
+});

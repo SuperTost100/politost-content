@@ -71,6 +71,19 @@ The same test file renders 48 hostile formulas (`tests/trustedMathAllowlist.ts`:
 
 To compare the two paths over real books, run `npm run test:corpus -- <folder>` on a folder with one folder per book, such as `books/` in politost-books. It renders every chapter text, exercise and numbered formula both ways and fails if the DOMs differ in anything but what DOMPurify drops from KaTeX's output, which it lists. On the books in politost-books at 90813a7 (27,868 HTML pieces), DOMPurify drops only MathML that screen readers read and nobody sees: the `linebreak` attribute of `<mspace>` (2 times) and `<mover>` or `<munder>` nested directly in `<mi>` or `<mo>` (15 times, as in `\overset{\mathrm{def}}{=}`). The trusted output keeps them as KaTeX wrote them. The visible formula comes from KaTeX's HTML part, which is identical on both paths.
 
+## Changes in 0.9.0
+
+- **Content format 1.5.** `CONTENT_FORMAT_VERSION` is `1.5`. An `:::example` can end with a `:::solution` block that holds its worked solution, so the reader can show the statement and fold the solution under it. The rules are in the spec under "Svolgimento degli esempi". A 1.4 book stays valid unchanged.
+- `parseContentBlocks` puts that block in a new field of the example's `BoxBlock`, and `blocks` then holds only the statement:
+
+  ```ts
+  solution?: { blocks: ContentBlock[] }; // example only: the :::solution block that ends it
+  ```
+
+  An example without the block parses as before, and so does a `:::solution` that isn't the last thing in the example: it stays text, as in 0.8.0.
+- `validateChapter` accepts that block and reports one with attributes, one that isn't last, a second one and an empty one. A `:::solution` in any other box is still an error. `ChapterBox` has `solution: true` on an example with the block, and `validateBundle` warns when such a book declares a `specVersion` older than 1.5.
+- New type export `BoxSolution`.
+
 ## Changes in 0.8.0
 
 - **Content format 1.4.** `CONTENT_FORMAT_VERSION` is `1.4`. There is no new syntax, only stricter validation:

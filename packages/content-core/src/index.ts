@@ -35,7 +35,7 @@ export {
   parseInlineSegments,
   parseContentBlocks,
 } from './renderContent';
-export type { InlineSegment, ContentBlock, BoxBlock, BoxProof } from './renderContent';
+export type { InlineSegment, ContentBlock, BoxBlock, BoxProof, BoxSolution } from './renderContent';
 
 export {
   extractDisplayTex,

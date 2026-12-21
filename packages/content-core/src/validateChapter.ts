@@ -8,6 +8,7 @@ import {
   CANONICAL_FORMULA_OPEN,
   IMAGE_QUOTED_BRACE,
   THEOREM_KINDS,
+  findExampleSolution,
   readBoxOpening,
   scanBoxes,
   type BoxName,
@@ -234,6 +235,8 @@ const LEFTOVER_LABEL =
 const EXERCISE_FENCE = /^:::(exercise|hint|solution)(?=[{\s]|$)/;
 /** First content-format version with box blocks. */
 const BOX_SPEC_VERSION = '1.3';
+/** First content-format version with an example's `:::solution` block. */
+const SOLUTION_SPEC_VERSION = '1.5';
 
 export interface ChapterBox {
   name: BoxName;
@@ -241,6 +244,8 @@ export interface ChapterBox {
   id?: string;
   /** Line of the opening `:::name`, counted from the top of the file. */
   line: number;
+  /** An example that ends with its `:::solution` block (content format 1.5). */
+  solution?: true;
 }
 
 /**
@@ -302,9 +307,21 @@ function validateBoxes(raw: string, blankedRaw: string, errors: string[], warnin
     for (const nested of scanBoxes(lines.slice(from, to), body)) {
       errors.push(`Riga ${from + nested.open + 1}: :::${nested.name} dentro :::${span.name}, i blocchi non si annidano`);
     }
+    const solution = span.name === 'example' ? findExampleSolution(lines.slice(from, to), body) : null;
+    if (solution) {
+      found[found.length - 1].solution = true;
+      if (!lines.slice(from + solution.open + 1, from + solution.close).some((line) => line.trim())) {
+        errors.push(`Riga ${from + solution.open + 1}: :::solution: corpo vuoto`);
+      }
+    }
     for (const [i, line] of body.entries()) {
+      if (i === solution?.open) continue;
       const fence = EXERCISE_FENCE.exec(line);
-      if (fence) errors.push(`Riga ${from + i + 1}: :::${fence[1]} non ammesso dentro :::${span.name}`);
+      if (fence?.[1] === 'solution' && span.name === 'example') {
+        errors.push(`Riga ${from + i + 1}: :::solution va da solo sulla riga, una sola volta e in fondo all'esempio`);
+      } else if (fence) {
+        errors.push(`Riga ${from + i + 1}: :::${fence[1]} non ammesso dentro :::${span.name}`);
+      }
     }
   };
 
@@ -607,6 +624,7 @@ export function validateBundle(
   // Box ids are unique per block name in the whole book: Teorema 1.2 and Definizione 1.2 can both exist.
   const boxFiles = new Map<string, string>();
   let usesBoxes = false;
+  let usesSolutions = false;
   for (const ch of chapters) {
     if (!ch || typeof ch !== 'object') continue;
     const raw = chapterText(chapterFiles, ch.file);
@@ -624,6 +642,7 @@ export function validateBundle(
     errors.push(...result.errors.map((e) => `${ch.file}: ${e}`));
     warnings.push(...result.warnings.map((w) => `${ch.file}: ${w}`));
     if (result.boxes.length) usesBoxes = true;
+    if (result.boxes.some((box) => box.solution)) usesSolutions = true;
     for (const box of result.boxes) {
       if (box.id === undefined) continue;
       const key = `${box.name} ${box.id}`;
@@ -635,7 +654,11 @@ export function validateBundle(
     }
   }
   const spec = typeof config.specVersion === 'string' ? config.specVersion : '1.0';
-  if (usesBoxes && /^\d+\.\d+$/.test(spec) && compareSpecVersions(spec, BOX_SPEC_VERSION) < 0) {
+  if (usesSolutions && /^\d+\.\d+$/.test(spec) && compareSpecVersions(spec, SOLUTION_SPEC_VERSION) < 0) {
+    warnings.push(
+      `smartbook.json: i capitoli usano :::solution negli esempi, che chiede specVersion "${SOLUTION_SPEC_VERSION}" o successiva`,
+    );
+  } else if (usesBoxes && /^\d+\.\d+$/.test(spec) && compareSpecVersions(spec, BOX_SPEC_VERSION) < 0) {
     warnings.push(
       `smartbook.json: i capitoli usano blocchi come :::theorem, che chiedono specVersion "${BOX_SPEC_VERSION}" o successiva`,
     );

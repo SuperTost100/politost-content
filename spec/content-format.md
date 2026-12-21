@@ -112,10 +112,11 @@ Vedi `politost-smartbook/src/content/esempio/` — libro dimostrativo integrato 
 
 ### Versioni
 
-Questo documento descrive il formato **1.4** (file `VERSION`, costante `CONTENT_FORMAT_VERSION` in content-core).
+Questo documento descrive il formato **1.5** (file `VERSION`, costante `CONTENT_FORMAT_VERSION` in content-core).
 
 | Versione | Cambiamenti |
 |----------|-------------|
+| 1.5 | [Svolgimento degli esempi](#svolgimento-degli-esempi): un `:::example` può finire con un blocco `:::solution` che contiene la soluzione svolta, e il lettore lo mostra chiuso sotto l'enunciato. Un libro che lo usa dichiara `"specVersion": "1.5"`. Un libro 1.4 resta valido senza modifiche |
 | 1.4 | Regole di validazione più strette, nessuna sintassi nuova: un blocco `:::image` va chiuso da `:::` sulla stessa riga o su quella dopo, il LaTeX tra `\(` `\)` e `\[` `\]` viene controllato come quello tra dollari, il frontmatter finisce a una riga che contiene solo `---`, e un file `.svg` deve essere un disegno semplice, senza script né risorse esterne (vedi [Immagini](#immagini)). Un libro 1.3 che il lettore mostrava correttamente resta valido senza modifiche, con due eccezioni: una riga del frontmatter che inizia con `## pN \|` o `:::` va tolta dal frontmatter, e un `.svg` che il controllo descritto in [Immagini](#immagini) rifiuta va riesportato come SVG semplice, anche se nessun capitolo lo usa |
 | 1.3 | [Blocchi](#blocchi-definizioni-teoremi-esempi) `:::definition`, `:::theorem`, `:::proof`, `:::example`, `:::mistake`, `:::remark` nei capitoli. Un libro che li usa dichiara `"specVersion": "1.3"`. Un libro 1.2 resta valido senza modifiche |
 | 1.2 | Il testo dei capitoli è CommonMark (markdown-it): elenchi annidati, grassetto e corsivo negli elenchi, citazioni, blocchi di codice, linee orizzontali. Il markup lasciato dal generatore è un errore. `:::hint` mancante dà un avviso solo in `esercizi.md`. Un libro 1.1 resta valido se non contiene markup del generatore |
@@ -316,15 +317,39 @@ I numeri vanno per nome di blocco: Definizione 1.2, Teorema 1.2 e la formula (1.
 
 Un `:::proof` la cui riga di apertura segue il `:::` di chiusura di un `:::theorem`, con in mezzo solo righe vuote, appartiene a quel teorema. Ogni altro `:::proof` sta da solo. `:::proof` accetta `title` (per esempio `title="per induzione"`).
 
+#### Svolgimento degli esempi
+
+Dal formato 1.5 un esempio può separare l'enunciato dalla soluzione svolta: la soluzione va in un blocco `:::solution` dentro l'`:::example`, come ultima cosa prima del `:::` che chiude l'esempio. Il lettore mostra l'enunciato e, sotto, la riga "Svolgimento", che apre la soluzione.
+
+```markdown
+:::example{id="3.2" title="blocco sul piano scabro"}
+Siano $m_1 = 2{,}0\,\mathrm{kg}$ e $\theta = 30^\circ$. Si determini l'accelerazione.
+
+:::solution
+**1. Forze.** Si orienta l'asse lungo il piano verso monte…
+
+$$a = g\,(\sin\theta - \mu_d\cos\theta)$$
+:::
+:::
+```
+
+- L'apertura è `:::solution` da sola sulla riga, senza attributi.
+- Un esempio ha al massimo un `:::solution`, e dopo il suo `:::` di chiusura vengono solo righe vuote e il `:::` dell'esempio.
+- Il corpo della soluzione segue le regole del [corpo](#corpo) degli altri blocchi: non può essere vuoto e può contenere `:::formula` e `:::image`, ma non altri blocchi.
+- Un esempio senza `:::solution` resta com'era: il lettore lo mostra tutto.
+- `:::solution` vale solo dentro `:::example`. Negli altri cinque blocchi resta un errore.
+
 #### Dove si possono usare
 
-Solo nel testo dei paragrafi dei capitoli. Nessuno dei sei blocchi può contenerne un altro, né `:::exercise`, `:::hint` o `:::solution`. Un blocco dentro un esercizio, un suggerimento, una soluzione o una prova d'esame è un errore. In tutti questi casi il parser non perde testo: un blocco dentro un blocco diventa un blocco annidato, un esercizio dentro un blocco resta testo.
+Solo nel testo dei paragrafi dei capitoli. Nessuno dei sei blocchi può contenerne un altro, né `:::exercise`, `:::hint` o `:::solution`, tranne il `:::solution` finale di un esempio (vedi [Svolgimento degli esempi](#svolgimento-degli-esempi)). Un blocco dentro un esercizio, un suggerimento, una soluzione o una prova d'esame è un errore. In tutti questi casi il parser non perde testo: un blocco dentro un blocco diventa un blocco annidato, un esercizio dentro un blocco resta testo.
 
 Un blocco senza `:::` di chiusura è un errore che indica la riga di apertura. Il parser gli dà il resto del paragrafo, fino al prossimo `## pN |`, mai il resto del capitolo. Anche un blocco chiuso non può attraversare un `## pN |`: l'intestazione chiude il paragrafo e il blocco resta aperto.
 
 #### Lettori più vecchi
 
 Un lettore che conosce solo il formato 1.2 mostra l'avviso sulla versione più nuova (vedi [Versioni](#versioni)) e apre il libro. Le righe `:::theorem{…}`, `:::proof` e `:::` compaiono come testo nel paragrafo, il testo dei blocchi resta tutto e le formule numerate al loro interno restano nel formulario.
+
+Un lettore del formato 1.3 o 1.4 mostra lo stesso avviso per un libro 1.5. Un esempio con `:::solution` resta un riquadro intero, con l'enunciato e la soluzione aperti uno dopo l'altro: le righe `:::solution` e `:::` della soluzione compaiono come testo dentro l'esempio, e nessuna parte del testo va persa.
 
 ---
 
@@ -440,13 +465,14 @@ Il validatore è `validateChapter` / `validateBundle` in content-core (`packages
 
 - paragrafi senza `## pN |`, formule con `id` incoerente, blocchi `:::` non chiusi;
 - un frontmatter che contiene un `## pN |` o un blocco `:::`: la riga di chiusura non era un `---` da solo, e il parser perderebbe il testo fino al `---` successivo;
-- blocchi come `:::theorem` con apertura o attributi non validi, `id` malformato o ripetuto fra blocchi con lo stesso nome, `kind` sbagliato, corpo vuoto, annidati fra loro o con `:::exercise`, `:::hint`, `:::solution`, oppure dentro `esercizi.md` o `esami.md`;
+- blocchi come `:::theorem` con apertura o attributi non validi, `id` malformato o ripetuto fra blocchi con lo stesso nome, `kind` sbagliato, corpo vuoto, annidati fra loro o con `:::exercise`, `:::hint`, `:::solution` (tranne il `:::solution` finale di un esempio), oppure dentro `esercizi.md` o `esami.md`;
+- un `:::solution` in un esempio con attributi, non in fondo, ripetuto o con il corpo vuoto;
 - immagini senza `alt`, senza il `:::` di chiusura, fuori da `assets/` o mancanti nel pacchetto, e file `.svg` che possono eseguire script o caricare risorse esterne (vedi [Immagini](#immagini));
 - formule che KaTeX non sa leggere, scritte fra `$…$`, `$$…$$`, `\(…\)` o `\[…\]`: il validatore trova le formule come il lettore;
 - capitoli elencati in `smartbook.json` ma assenti, `id` non valido, metadati 1.1 con forma sbagliata;
 - **markup del generatore** in un capitolo, in `esercizi.md` o in `esami.md`: tag rimasti dall'output di un modello, come `</markdown>`, `</invoke>`, `<parameter name="…">`, `<function_calls>`, `antml:*`, `tool_use`, `tool_result`. È un errore in tutti i profili (`dev` e `ship`). Chi produce i file deve toglierli prima di esportare.
 
-Danno un avviso, in entrambi i profili: testo prima del primo `## pN |` (il parser lo mette in p1), nei blocchi un attributo sconosciuto, un `id` su `:::proof` o un corpo che comincia con l'etichetta in grassetto, un libro con blocchi che dichiara una `specVersion` precedente alla 1.3 o nessuna, link `ref:chapter/N#pM` verso un paragrafo che non esiste, `sections` incompleto, capitoli senza `id` o con `id` che non è uno slug, grafici senza la `config` descritta in [Grafici](#7-grafici-graficijson), e negli esercizi `chapter` sconosciuto, riferimenti senza destinazione e LaTeX non valido. Codice inline e blocchi di codice sono esclusi dai controlli su `**` e LaTeX.
+Danno un avviso, in entrambi i profili: testo prima del primo `## pN |` (il parser lo mette in p1), nei blocchi un attributo sconosciuto, un `id` su `:::proof` o un corpo che comincia con l'etichetta in grassetto, un libro con blocchi che dichiara una `specVersion` precedente alla 1.3 o nessuna, un libro con `:::solution` negli esempi che dichiara una `specVersion` precedente alla 1.5, link `ref:chapter/N#pM` verso un paragrafo che non esiste, `sections` incompleto, capitoli senza `id` o con `id` che non è uno slug, grafici senza la `config` descritta in [Grafici](#7-grafici-graficijson), e negli esercizi `chapter` sconosciuto, riferimenti senza destinazione e LaTeX non valido. Codice inline e blocchi di codice sono esclusi dai controlli su `**` e LaTeX.
 
 Il profilo `dev` riporta come avvisi molti controlli che `ship` tratta come errori. Il markup del generatore è un errore in entrambi. L'elenco completo è nei test di content-core.
 
