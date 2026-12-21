@@ -656,8 +656,12 @@ export function validateBundle(
   }
   const spec = typeof config.specVersion === 'string' ? config.specVersion : '1.0';
   if (usesSolutions && /^\d+\.\d+$/.test(spec) && compareSpecVersions(spec, SOLUTION_SPEC_VERSION) < 0) {
-    warnings.push(
+    // An error when shipping: a reader older than 1.5 lists the book by its specVersion and then refuses the package.
+    pushFinding(
+      errors,
+      warnings,
       `smartbook.json: i capitoli usano :::solution negli esempi, che chiede specVersion "${SOLUTION_SPEC_VERSION}" o successiva`,
+      strict,
     );
   } else if (usesBoxes && /^\d+\.\d+$/.test(spec) && compareSpecVersions(spec, BOX_SPEC_VERSION) < 0) {
     warnings.push(

@@ -519,7 +519,7 @@ describe('example solutions (content format 1.5)', () => {
     ]);
   });
 
-  it('warns when a book with solutions declares a format older than 1.5', async () => {
+  it('refuses to ship a book with solutions that declares a format older than 1.5, and warns in dev', async () => {
     const { validateBundle } = await load();
     const config = (specVersion?: string) => ({
       id: 'libro',
@@ -530,11 +530,13 @@ describe('example solutions (content format 1.5)', () => {
       ),
     });
     const files = { '01.md': '## p1 | Uno\n\n:::example\nA.\n\n:::solution\nS.\n:::\n:::\n' };
+    const finding = 'smartbook.json: i capitoli usano :::solution negli esempi, che chiede specVersion "1.5" o successiva';
     for (const spec of [undefined, '1.3', '1.4']) {
-      assert.deepEqual(validateBundle(config(spec), files).warnings, [
-        'smartbook.json: i capitoli usano :::solution negli esempi, che chiede specVersion "1.5" o successiva',
-      ]);
+      const shipped = validateBundle(config(spec), files);
+      assert.deepEqual({ valid: shipped.valid, errors: shipped.errors }, { valid: false, errors: [finding] });
+      assert.deepEqual(validateBundle(config(spec), files, {}, {}, { profile: 'dev' }).warnings, [finding]);
     }
-    assert.deepEqual(validateBundle(config('1.5'), files).warnings, []);
+    const ok = validateBundle(config('1.5'), files);
+    assert.deepEqual({ valid: ok.valid, errors: ok.errors, warnings: ok.warnings }, { valid: true, errors: [], warnings: [] });
   });
 });

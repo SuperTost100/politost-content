@@ -82,7 +82,7 @@ To compare the two paths over real books, run `npm run test:corpus -- <folder>` 
   ```
 
   An example without the block parses as before, and so does a `:::solution` that isn't the last thing in the example or has other text on its opening or closing line: it stays text, as in 0.8.0.
-- `validateChapter` accepts that block and reports one with attributes or other text on its opening or closing line, one that isn't last, a second one, an empty one, and an example with no statement before it. A `:::solution` in any other box is still an error. `ChapterBox` has `solution: true` on an example with the block, and `validateBundle` warns when such a book declares a `specVersion` older than 1.5.
+- `validateChapter` accepts that block and reports one with attributes or other text on its opening or closing line, one that isn't last, a second one, an empty one, and an example with no statement before it. A `:::solution` in any other box is still an error. `ChapterBox` has `solution: true` on an example with the block, and `validateBundle` refuses such a book when it declares a `specVersion` older than 1.5 or none, in the ship profile (the default for bundles). The dev profile reports it as a warning.
 - New type export `BoxSolution`.
 
 ## Changes in 0.8.0
