@@ -73,7 +73,7 @@ To compare the two paths over real books, run `npm run test:corpus -- <folder>` 
 
 ## Changes in 0.9.1
 
-- **Brackets in captions:** an open interval in an image's caption or alt text, such as `su ]0,1[`, no longer takes the text up to the next `ref:` link as that link's label.
+- **Open intervals before a link:** a `ref:` link's label no longer starts before a blank line or an image. The open bracket of `su ]0,1[` in a caption or an earlier paragraph used to take all the text up to the next link as its label.
 
 ## Changes in 0.9.0
 

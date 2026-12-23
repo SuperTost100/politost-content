@@ -71,13 +71,9 @@ function parseImageAttrs(attrs: string): ImageRef | null {
   return { src, alt, caption };
 }
 
-/**
- * `<` and `>` are escaped in the JSON, so an `alt` such as `a }--> b` cannot end the comment early, and `[`
- * and `]`, so processLinks does not read the open bracket of `su ]0,1[` as the start of a link label.
- */
+/** `<` and `>` are escaped in the JSON, so an `alt` such as `a }--> b` cannot end the comment early. */
 function imageMarker(ref: ImageRef): string {
-  const json = JSON.stringify(ref).replace(/[<>[\]]/g, (char) => `\\u00${char.charCodeAt(0).toString(16)}`);
-  return `<!--IMAGE:${json}-->`;
+  return `<!--IMAGE:${JSON.stringify(ref).replace(/</g, '\\u003c').replace(/>/g, '\\u003e')}-->`;
 }
 
 export function processImageBlocks(content: string): string {
@@ -339,9 +335,13 @@ export interface RefLink {
 
 const REF_TARGET = /\]\(ref:(formula\/[\d.]+|chapter\/(\d+)#(p\d+))\)/y;
 
+/** Everything up to the last blank line or the end of the last marker (`<!--IMAGE:…-->`, `<!--FORMULA:…-->`). */
+const EARLIER_BLOCKS = /^[\s\S]*(?:\n[^\S\n]*\n|-->)/;
+
 /**
  * Each `[label](ref:…)`, as `/\[([^\]]+)\]\(ref:(formula\/[\d.]+|chapter\/(\d+)#(p\d+))\)/g` finds them,
- * in time linear in the text.
+ * in time linear in the text. A label stays in its own block: an open bracket before a blank line or a
+ * marker, such as the last one of `su ]0,1[` in a caption, does not start it.
  */
 export function findRefLinks(text: string): RefLink[] {
   const links: RefLink[] = [];
@@ -352,7 +352,9 @@ export function findRefLinks(text: string): RefLink[] {
     if (close === -1) break;
     target.lastIndex = close;
     const m = close > open + 1 ? target.exec(text) : null;
-    if (m) {
+    const skipped = m ? EARLIER_BLOCKS.exec(text.slice(open, close))?.[0].length : undefined;
+    if (skipped) open = text.indexOf('[', open + skipped);
+    if (m && open !== -1 && open + 1 < close) {
       links.push({
         index: open,
         end: target.lastIndex,

@@ -82,6 +82,15 @@ describe('parseChapterMarkdown', () => {
     assert.deepEqual(extractImageRefs(content), [{ src: 'assets/a.png', alt: 'su [0,1[', caption: 'su ]0,1[ senza massimo' }]);
   });
 
+  it('starts a link label after the last blank line or image, and keeps an interval inside the label', () => {
+    const link = (text: string) => preprocessContent(text).replace(/<!--IMAGE:.*-->/, '<image>');
+    assert.equal(link('Su ]0,1[ no.\n\nVedi [cap 5](ref:chapter/5#p4).'), 'Su ]0,1[ no.\n\nVedi [[link:chapter/5#p4|cap 5]].');
+    const image = ':::image{src="assets/a.png" alt="[grafico]"}\n:::';
+    assert.equal(link(`Su ]0,1[ no.\n${image}\nVedi [cap 5](ref:chapter/5#p4).`), 'Su ]0,1[ no.\n<image>\nVedi [[link:chapter/5#p4|cap 5]].');
+    assert.equal(link('Su ]0,1[ no.\n\nVedi cap 5](ref:chapter/5#p4).'), 'Su ]0,1[ no.\n\nVedi cap 5](ref:chapter/5#p4).');
+    assert.equal(link('Il [caso $[a,b[$\nchiuso](ref:chapter/5#p4).'), 'Il [[link:chapter/5#p4|caso $[a,b[$\nchiuso]].');
+  });
+
   it('leaves an unclosed image as text and keeps the theorem after it whole', () => {
     const raw = '## p1 | T\n\n:::image{src="assets/a.png" alt="A"}\n\n:::theorem{id="1.1"}\nEnunciato.\n:::\n';
     const content = parseChapterMarkdown(raw, 1).paragraphs[0].content;
