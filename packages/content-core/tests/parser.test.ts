@@ -89,6 +89,7 @@ describe('parseChapterMarkdown', () => {
     assert.equal(link(`Su ]0,1[ no.\n${image}\nVedi [cap 5](ref:chapter/5#p4).`), 'Su ]0,1[ no.\n<image>\nVedi [[link:chapter/5#p4|cap 5]].');
     assert.equal(link('Su ]0,1[ no.\n\nVedi cap 5](ref:chapter/5#p4).'), 'Su ]0,1[ no.\n\nVedi cap 5](ref:chapter/5#p4).');
     assert.equal(link('Il [caso $[a,b[$\nchiuso](ref:chapter/5#p4).'), 'Il [[link:chapter/5#p4|caso $[a,b[$\nchiuso]].');
+    assert.equal(link('La [relazione `a-->b`](ref:chapter/5#p4).'), 'La [[link:chapter/5#p4|relazione `a-->b`]].');
   });
 
   it('leaves an unclosed image as text and keeps the theorem after it whole', () => {
