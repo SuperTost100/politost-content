@@ -71,6 +71,10 @@ The same test file renders 48 hostile formulas (`tests/trustedMathAllowlist.ts`:
 
 To compare the two paths over real books, run `npm run test:corpus -- <folder>` on a folder with one folder per book, such as `books/` in politost-books. It renders every chapter text, exercise and numbered formula both ways and fails if the DOMs differ in anything but what DOMPurify drops from KaTeX's output, which it lists. On the books in politost-books at 90813a7 (27,868 HTML pieces), DOMPurify drops only MathML that screen readers read and nobody sees: the `linebreak` attribute of `<mspace>` (2 times) and `<mover>` or `<munder>` nested directly in `<mi>` or `<mo>` (15 times, as in `\overset{\mathrm{def}}{=}`). The trusted output keeps them as KaTeX wrote them. The visible formula comes from KaTeX's HTML part, which is identical on both paths.
 
+## Changes in 0.9.1
+
+- **Brackets in captions:** an open interval in an image's caption or alt text, such as `su ]0,1[`, no longer takes the text up to the next `ref:` link as that link's label.
+
 ## Changes in 0.9.0
 
 - **Content format 1.5.** `CONTENT_FORMAT_VERSION` is `1.5`. An `:::example` can end with a `:::solution` block that holds its worked solution, so the reader can show the statement and fold the solution under it. The rules are in the spec under "Svolgimento degli esempi". A 1.4 book stays valid unchanged.

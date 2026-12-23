@@ -71,9 +71,13 @@ function parseImageAttrs(attrs: string): ImageRef | null {
   return { src, alt, caption };
 }
 
-/** `<` and `>` are escaped in the JSON, so an `alt` such as `a }--> b` cannot end the comment early. */
+/**
+ * `<` and `>` are escaped in the JSON, so an `alt` such as `a }--> b` cannot end the comment early, and `[`
+ * and `]`, so processLinks does not read the open bracket of `su ]0,1[` as the start of a link label.
+ */
 function imageMarker(ref: ImageRef): string {
-  return `<!--IMAGE:${JSON.stringify(ref).replace(/</g, '\\u003c').replace(/>/g, '\\u003e')}-->`;
+  const json = JSON.stringify(ref).replace(/[<>[\]]/g, (char) => `\\u00${char.charCodeAt(0).toString(16)}`);
+  return `<!--IMAGE:${json}-->`;
 }
 
 export function processImageBlocks(content: string): string {

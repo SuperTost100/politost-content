@@ -75,6 +75,13 @@ describe('parseChapterMarkdown', () => {
     assert.match(extractImageRefs(processed)[0].alt, /\}/);
   });
 
+  it('keeps an open interval in a caption out of the link after the image', () => {
+    const raw = ':::image{src="assets/a.png" alt="su [0,1[" caption="su ]0,1[ senza massimo"}\n:::\n\nVedi il [capitolo 5](ref:chapter/5#p4).';
+    const content = preprocessContent(raw);
+    assert.match(content, /Vedi il \[\[link:chapter\/5#p4\|capitolo 5\]\]\.$/);
+    assert.deepEqual(extractImageRefs(content), [{ src: 'assets/a.png', alt: 'su [0,1[', caption: 'su ]0,1[ senza massimo' }]);
+  });
+
   it('leaves an unclosed image as text and keeps the theorem after it whole', () => {
     const raw = '## p1 | T\n\n:::image{src="assets/a.png" alt="A"}\n\n:::theorem{id="1.1"}\nEnunciato.\n:::\n';
     const content = parseChapterMarkdown(raw, 1).paragraphs[0].content;
