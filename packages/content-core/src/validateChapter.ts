@@ -448,7 +448,7 @@ function checkChapter(
         );
       }
     }
-    for (const link of findRefLinks(content)) {
+    for (const link of findRefLinks(content, p.content)) {
       const ref = link.ref;
       if (ref.startsWith('formula/')) {
         const id = ref.replace('formula/', '');
@@ -548,11 +548,12 @@ function validateExerciseRefs(
     if (ex.chapter !== undefined && !bookParagraphs.has(ex.chapter)) {
       warnings.push(`${context}: chapter="${ex.chapter}" non è un capitolo del libro`);
     }
-    const text = blankCode([ex.question, ex.hint ?? '', ex.solution ?? ''].join('\n\n'));
+    const source = [ex.question, ex.hint ?? '', ex.solution ?? ''].join('\n\n');
+    const text = blankCode(source);
     for (const m of text.matchAll(HOVER_REF)) {
       if (!bookFormulaIndex.has(m[1])) warnings.push(`${context}: riferimento hover {{formula:${m[1]}}} non trovato`);
     }
-    for (const link of findRefLinks(text)) {
+    for (const link of findRefLinks(text, source)) {
       const found = link.chapter === undefined
         ? bookFormulaIndex.has(link.ref.replace('formula/', ''))
         : bookParagraphs.get(Number(link.chapter))?.has(link.paragraph!) === true;

@@ -317,6 +317,12 @@ This exercise has no closing fence at all
     );
     assert.equal(missing.valid, false);
     assert.ok(missing.errors.some((e) => e.includes('formula assente')));
+
+    const codeLine = validateBundle(
+      { id: 'demo-book', chapters: [{ file: 'c1.md', number: 1 }] },
+      { 'c1.md': '## p1 | L\n\nVedi [la\n`f`\nqui](ref:formula/9.9).\n' },
+    );
+    assert.ok(codeLine.errors.some((e) => e.includes('formula assente')), 'a line of code inside the label');
   });
 
   it('rejects a grafico type outside the schema and a bad ide snippet', () => {

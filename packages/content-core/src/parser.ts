@@ -336,10 +336,18 @@ export interface RefLink {
 const REF_TARGET = /\]\(ref:(formula\/[\d.]+|chapter\/(\d+)#(p\d+))\)/y;
 
 /**
- * Each `[label](ref:…)`, as `/\[([^\]]+)\]\(ref:(formula\/[\d.]+|chapter\/(\d+)#(p\d+))\)/g` finds them,
- * in time linear in the text.
+ * Everything up to the last blank line or the end of the last image or formula marker. The text can start
+ * inside the JSON of an image marker, so that one is known by its end.
  */
-export function findRefLinks(text: string): RefLink[] {
+const EARLIER_BLOCKS = /^[\s\S]*(?:\n[^\S\n]*\n|"\}-->|<!--FORMULA:[\d.]+-->)/;
+
+/**
+ * Each `[label](ref:…)`, as `/\[([^\]]+)\]\(ref:(formula\/[\d.]+|chapter\/(\d+)#(p\d+))\)/g` finds them,
+ * in time linear in the text. A label stays in its own block: an open bracket before a blank line or a
+ * marker, such as the last one of `su ]0,1[` in a caption, does not start it. When `text` has its code
+ * blanked, pass the original as `source`: a line of code only is not a blank line.
+ */
+export function findRefLinks(text: string, source = text): RefLink[] {
   const links: RefLink[] = [];
   const target = new RegExp(REF_TARGET.source, 'y');
   let open = text.indexOf('[');
@@ -348,7 +356,9 @@ export function findRefLinks(text: string): RefLink[] {
     if (close === -1) break;
     target.lastIndex = close;
     const m = close > open + 1 ? target.exec(text) : null;
-    if (m) {
+    const skipped = m ? EARLIER_BLOCKS.exec(source.slice(open, close))?.[0].length : undefined;
+    if (skipped) open = text.indexOf('[', open + skipped);
+    if (m && open !== -1 && open + 1 < close) {
       links.push({
         index: open,
         end: target.lastIndex,
