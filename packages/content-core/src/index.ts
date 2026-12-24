@@ -30,6 +30,8 @@ export type { BoxName, TheoremKind } from './parser';
 
 export {
   renderLatexInText,
+  renderTextWithMath,
+  textWithMathToPlain,
   renderInlineFragment,
   segmentsToHtml,
   parseInlineSegments,

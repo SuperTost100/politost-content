@@ -100,8 +100,8 @@ export function extractImageRefs(content: string): ImageRef[] {
   }
   for (const match of content.matchAll(IMAGE_MARKER)) {
     try {
-      const parsed = JSON.parse(match[1]) as ImageRef;
-      if (parsed.src && parsed.alt) refs.push(parsed);
+      const { caption, ...parsed } = JSON.parse(match[1]) as ImageRef;
+      if (parsed.src && parsed.alt) refs.push(typeof caption === 'string' ? { ...parsed, caption } : parsed);
     } catch { /* */ }
   }
   return refs;

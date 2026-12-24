@@ -1,5 +1,6 @@
 import { renderKatex, renderKatexChecked } from './decimalComma';
 import type { FormulaRef } from './types/smartbook';
+import { renderTextWithMath } from './renderContent';
 import { escapeHtml, sanitizeHtml } from './sanitizeHtml';
 import { sanitizeAroundMath, trustedMathSlot, type RenderOptions } from './trustedMath';
 
@@ -81,13 +82,12 @@ export function renderNumberedFormulaHtml(
   _variant: FormulaRenderVariant = 'screen',
   options: RenderOptions = {},
 ): string {
-  const page = (body: string) =>
-    `<div class="formula-header"><span class="formula-num">(${escapeHtml(formula.id)})</span> ${escapeHtml(formula.label)}</div>` +
-    `<div class="formula-body">${body}</div>`;
+  const header = `<div class="formula-header"><span class="formula-num">(${escapeHtml(formula.id)})</span> ${renderTextWithMath(formula.label, options)}</div>`;
+  const page = (body: string) => `<div class="formula-body">${body}</div>`;
   if (options.mathTrusted) {
     const katex: string[] = [];
     const html = sanitizeAroundMath(page(formulaLatexSlotted(formula.latex, katex)), katex);
-    if (html !== null) return html;
+    if (html !== null) return header + html;
   }
-  return sanitizeHtml(page(renderFormulaLatex(formula.latex)));
+  return header + sanitizeHtml(page(renderFormulaLatex(formula.latex)));
 }
