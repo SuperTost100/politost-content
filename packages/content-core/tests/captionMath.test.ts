@@ -54,6 +54,8 @@ describe('formulas in captions and formula names', () => {
       ["f'(x)", 'f′(x)'],
       ["f''(x)", 'f′′(x)'],
       ['\\binom{n}{k}', '(n k)'],
+      ['{\\frac{a}{b}}\'', '(a/b)′'],
+      ['\\genfrac{(}{)}{2pt}{}{a}{b}', '(a/b)'],
       ['10^{-3}', '10^(−3)'],
     ]) {
       assert.equal(core.textWithMathToPlain(`$${tex}$`), text, tex);

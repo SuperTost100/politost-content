@@ -669,7 +669,7 @@ const MATHML_PARTS: Record<string, (parts: string[]) => string> = {
   msqrt: (parts) => `√${group(parts.join(''))}`,
   mroot: ([a, n]) => `${group(a)}^(1/${group(n)})`,
   mbinom: ([a, b]) => `${a} ${b}`,
-  msup: ([a, n]) => (/^′+$/.test(n) ? `${a}${n}` : `${base(a)}^${group(n)}`),
+  msup: ([a, n]) => (/^′+$/.test(n) ? `${base(a)}${n}` : `${base(a)}^${group(n)}`),
   msubsup: ([a, i, n]) => `${base(a)}${i}^${group(n)}`,
 };
 const group = (text = '') => ([...text.replaceAll('\u2061', '')].length > 1 ? `(${text})` : text);
@@ -687,7 +687,7 @@ function mathmlText(mathml: string): string {
     if (tag === undefined) open.at(-1)!.parts.push(token);
     else if (!slash) {
       // A binomial coefficient is a fraction without its line.
-      if (!token.endsWith('/>')) open.push({ name: token.includes(' linethickness="0') ? 'mbinom' : tag, parts: [] });
+      if (!token.endsWith('/>')) open.push({ name: token.includes(' linethickness="0px"') ? 'mbinom' : tag, parts: [] });
     } else {
       const { name, parts } = open.pop()!;
       open.at(-1)!.parts.push(MATHML_PARTS[name]?.(parts) ?? parts.join(''));
