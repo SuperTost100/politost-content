@@ -40,6 +40,26 @@ describe('formulas in captions and formula names', () => {
     assert.equal(core.textWithMathToPlain('$\\sqrt[1+2]{x}$, ${\\frac23}^2$, ${\\frac23}_1^2$, $(a+b)^2$, $\\sin^2 x$, ${ab}^2$, $10^2$'), 'x^(1/(1+2)), (2/3)^2, (2/3)1^2, (a+b)^2, sin^2x, (ab)^2, 10^2');
   });
 
+  it('keeps every part of a formula in the plain text', () => {
+    for (const [tex, text] of [
+      ['v_{\\max}^2', 'vmax^2'],
+      ['\\frac{1}{2}mv_{\\max}^{2}', '1/2mvmax^2'],
+      ['\\frac{\\sin}{\\cos}', '(sin)/(cos)'],
+      ['\\frac{\\sin x}{\\cos x}', '(sinx)/(cosx)'],
+      ['\\mathrm{SO}_4^{2-}', 'SO4^(2−)'],
+      ['\\mathrm{Na}^+', 'Na^+'],
+      ['\\mathrm{cm}^2', 'cm^2'],
+      ['{dx}^2', '(dx)^2'],
+      ['{\\Delta x}^2', '(Δx)^2'],
+      ["f'(x)", 'f′(x)'],
+      ["f''(x)", 'f′′(x)'],
+      ['\\binom{n}{k}', '(n k)'],
+      ['10^{-3}', '10^(−3)'],
+    ]) {
+      assert.equal(core.textWithMathToPlain(`$${tex}$`), text, tex);
+    }
+  });
+
   it('survives the character that marks a formula inside the library', () => {
     assert.equal(core.renderTextWithMath('$x$ \uE0000\uE000').split('class="katex"').length - 1, 1);
     assert.equal(core.textWithMathToPlain('$x$ \uE0000\uE000, \uE0009\uE000'), 'x 0, 9');

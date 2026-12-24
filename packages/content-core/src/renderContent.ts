@@ -668,22 +668,28 @@ const MATHML_PARTS: Record<string, (parts: string[]) => string> = {
   mfrac: ([a, b]) => `${group(a)}/${group(b)}`,
   msqrt: (parts) => `√${group(parts.join(''))}`,
   mroot: ([a, n]) => `${group(a)}^(1/${group(n)})`,
-  msup: ([a, n]) => `${base(a)}^${group(n)}`,
+  mbinom: ([a, b]) => `${a} ${b}`,
+  msup: ([a, n]) => (/^′+$/.test(n) ? `${a}${n}` : `${base(a)}^${group(n)}`),
   msubsup: ([a, i, n]) => `${base(a)}${i}^${group(n)}`,
 };
-const group = (text = '') => ([...text].length > 1 ? `(${text})` : text);
-/** What a power applies to: a letter, a number or a function name, which KaTeX ends with U+2061, needs no brackets. */
-const base = (text = '') => (/^(?:\p{L}\p{M}*|\p{N}+|\p{L}+\u2061)$/u.test(text) ? text : group(text));
+const group = (text = '') => ([...text.replaceAll('\u2061', '')].length > 1 ? `(${text})` : text);
+/** What a power applies to: a letter, a number, a function name, a unit or an ion needs no brackets. mathmlText ends the last three with U+2061. */
+const base = (text = '') => (/^(?:\p{L}\p{M}*|(?:\p{L}+\u2061|\p{N})+)$/u.test(text) ? text : group(text));
 
 /** The text of KaTeX's MathML, which is well formed. */
 function mathmlText(mathml: string): string {
+  // KaTeX writes "max" and its mark U+2061 as two elements, which would count as two parts, and "cm" as two upright letters without a mark.
+  const marked = mathml
+    .replaceAll('</mi><mo>\u2061</mo>', '\u2061</mi>')
+    .replace(/<mi mathvariant="normal">(\p{L})<\/mi>/gu, '<mi>$1\u2061</mi>');
   const open: { name: string; parts: string[] }[] = [{ name: '', parts: [] }];
-  for (const [token, slash, name] of mathml.matchAll(/<(\/?)([a-z]+)[^>]*>|[^<]+/g)) {
-    if (name === undefined) open.at(-1)!.parts.push(token);
+  for (const [token, slash, tag] of marked.matchAll(/<(\/?)([a-z]+)[^>]*>|[^<]+/g)) {
+    if (tag === undefined) open.at(-1)!.parts.push(token);
     else if (!slash) {
-      if (!token.endsWith('/>')) open.push({ name, parts: [] });
+      // A binomial coefficient is a fraction without its line.
+      if (!token.endsWith('/>')) open.push({ name: token.includes(' linethickness="0') ? 'mbinom' : tag, parts: [] });
     } else {
-      const { parts } = open.pop()!;
+      const { name, parts } = open.pop()!;
       open.at(-1)!.parts.push(MATHML_PARTS[name]?.(parts) ?? parts.join(''));
     }
   }
