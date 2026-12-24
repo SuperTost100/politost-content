@@ -577,10 +577,10 @@ function parseImageMarker(marker: string): ContentBlock | null {
     const parsed = JSON.parse(marker.slice(IMAGE_MARKER_PREFIX.length, -'-->'.length)) as {
       src?: string;
       alt?: string;
-      caption?: string;
+      caption?: unknown;
     };
     if (!parsed.src || !parsed.alt) return null;
-    return { type: 'image', src: parsed.src, alt: parsed.alt, caption: parsed.caption };
+    return { type: 'image', src: parsed.src, alt: parsed.alt, caption: typeof parsed.caption === 'string' ? parsed.caption : undefined };
   } catch {
     return null;
   }
@@ -649,13 +649,16 @@ function boxContent(
   };
 }
 
+/** Without the invisible character that marks a formula's place, so a text cannot name the place of a formula in it. */
+const withoutSlotMark = (text: string) => text.replaceAll(MATH_SLOT, '');
+
 /**
  * A text that holds formulas and no other markup, as safe HTML: a figure caption, the name of a numbered formula, the title of
  * a box.
  */
 export function renderTextWithMath(text: string, options: RenderOptions = {}): string {
-  const { text: slotted, slots } = extractMathSlots(text);
-  return slots.length ? safeHtml(escapeHtml(slotted), slots, options.mathTrusted === true) : escapeHtml(text);
+  const { text: slotted, slots } = extractMathSlots(withoutSlotMark(text));
+  return slots.length ? safeHtml(escapeHtml(slotted), slots, options.mathTrusted === true) : escapeHtml(slotted);
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#x27': "'" };
@@ -689,7 +692,7 @@ function mathmlText(mathml: string): string {
 
 /** The same text without markup, for an accessible name: "$K_c$" gives "Kc". A formula with an error gives its source. */
 export function textWithMathToPlain(text: string): string {
-  const { text: slotted, slots } = extractMathSlots(text);
+  const { text: slotted, slots } = extractMathSlots(withoutSlotMark(text));
   return slotted.replace(MATH_SLOT_RE, (_, idx) => {
     const { html, error } = renderMathSlotChecked(slots[Number(idx)]);
     const math = error ? undefined : /<semantics>([\s\S]*)<annotation/.exec(html)?.[1];

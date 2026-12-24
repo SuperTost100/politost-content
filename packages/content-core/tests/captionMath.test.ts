@@ -41,8 +41,16 @@ describe('formulas in captions and formula names', () => {
   });
 
   it('survives the character that marks a formula inside the library', () => {
-    assert.match(core.renderTextWithMath('$x$ \uE0009\uE000'), /class="katex"/);
-    assert.equal(core.textWithMathToPlain('a\uE0009\uE000b'), 'ab');
+    assert.equal(core.renderTextWithMath('$x$ \uE0000\uE000').split('class="katex"').length - 1, 1);
+    assert.equal(core.textWithMathToPlain('$x$ \uE0000\uE000, \uE0009\uE000'), 'x 0, 9');
+    assert.equal(core.renderTextWithMath('a\uE0009\uE000b'), 'a9b');
+  });
+
+  it('validates a chapter whose image marker has a caption that is not text', () => {
+    const marker = '<!--IMAGE:{"src":"assets/a.svg","alt":"A","caption":5}-->';
+    const raw = `---\nchapter: 1\ntitle: Uno\n---\n\n## p1 | Primo\n\nTesto.\n\n${marker}\n`;
+    assert.deepEqual(core.extractImageRefs(marker), [{ src: 'assets/a.svg', alt: 'A' }]);
+    assert.doesNotThrow(() => core.validateChapter(raw, 1));
   });
 
   it('reports the broken caption of an exercise once', () => {
