@@ -257,7 +257,10 @@ function renderMathSlot(slot: MathSlot): string {
 }
 
 /** `error` is true when KaTeX failed, so the HTML holds the source or KaTeX's error message. */
-function renderMathSlotChecked({ tex, display }: MathSlot): { html: string; error: boolean } {
+function renderMathSlotChecked(slot: MathSlot | undefined): { html: string; error: boolean } {
+  // A text that already holds the slot character can name a slot that does not exist.
+  if (!slot) return { html: '', error: true };
+  const { tex, display } = slot;
   try {
     const { html, error } = renderKatexChecked(tex, display);
     return { html: display ? `<span class="katex-block">${html}</span>` : html, error };
@@ -657,15 +660,39 @@ export function renderTextWithMath(text: string, options: RenderOptions = {}): s
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#x27': "'" };
 
+/** The two or three parts of these elements do not read in a row: 1/2 would read as "12". */
+const MATHML_PARTS: Record<string, (parts: string[]) => string> = {
+  mfrac: ([a, b]) => `${group(a)}/${group(b)}`,
+  msqrt: (parts) => `√${group(parts.join(''))}`,
+  mroot: ([a, n]) => `${group(a)}^(1/${n})`,
+  msup: ([a, n]) => `${a}^${group(n)}`,
+  msubsup: ([a, i, n]) => `${a}${i}^${group(n)}`,
+};
+const group = (text = '') => ([...text].length > 1 ? `(${text})` : text);
+
+/** The text of KaTeX's MathML, which is well formed. */
+function mathmlText(mathml: string): string {
+  const open: { name: string; parts: string[] }[] = [{ name: '', parts: [] }];
+  for (const [token, slash, name] of mathml.matchAll(/<(\/?)([a-z]+)[^>]*>|[^<]+/g)) {
+    if (name === undefined) open.at(-1)!.parts.push(token);
+    else if (!slash) {
+      if (!token.endsWith('/>')) open.push({ name, parts: [] });
+    } else {
+      const { parts } = open.pop()!;
+      open.at(-1)!.parts.push(MATHML_PARTS[name]?.(parts) ?? parts.join(''));
+    }
+  }
+  return open[0].parts.join('');
+}
+
 /** The same text without markup, for an accessible name: "$K_c$" gives "Kc". A formula with an error gives its source. */
 export function textWithMathToPlain(text: string): string {
   const { text: slotted, slots } = extractMathSlots(text);
   return slotted.replace(MATH_SLOT_RE, (_, idx) => {
     const { html, error } = renderMathSlotChecked(slots[Number(idx)]);
-    const math = error ? undefined : /<math[^>]*>([\s\S]*)<annotation/.exec(html)?.[1];
-    if (math === undefined) return slots[Number(idx)].tex;
-    return math
-      .replace(/<[^>]*>/g, '')
+    const math = error ? undefined : /<semantics>([\s\S]*)<annotation/.exec(html)?.[1];
+    if (math === undefined) return slots[Number(idx)]?.tex ?? '';
+    return mathmlText(math)
       .replace(/&(amp|lt|gt|quot|#x27);/g, (_e, name: string) => ENTITIES[name])
       .replace(/[\u2061-\u2064]/g, '');
   });

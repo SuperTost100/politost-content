@@ -35,6 +35,20 @@ describe('formulas in captions and formula names', () => {
     assert.equal(core.textWithMathToPlain('Se $a<b$ & "c"'), 'Se a<b & "c"');
     assert.equal(core.textWithMathToPlain('Velocità media'), 'Velocità media');
     assert.equal(core.textWithMathToPlain('Rotto $\\nope$'), 'Rotto \\nope');
+    assert.equal(core.textWithMathToPlain('$\\frac12$, $\\frac{a+b}{2}$, $\\sqrt{4}$, $\\sqrt[3]{x}$'), '1/2, (a+b)/2, √4, x^(1/3)');
+    assert.equal(core.textWithMathToPlain('Norma in $\\mathbb R^3$ e $x_1^2$, $e^{-kt}$'), 'Norma in R^3 e x1^2, e^(−kt)');
+  });
+
+  it('survives the character that marks a formula inside the library', () => {
+    assert.match(core.renderTextWithMath('$x$ \uE0009\uE000'), /class="katex"/);
+    assert.equal(core.textWithMathToPlain('a\uE0009\uE000b'), 'ab');
+  });
+
+  it('reports the broken caption of an exercise once', () => {
+    const eserciziRaw = '---\ntype: esercizi\n---\n\n:::exercise{id="e1" chapter="1"}\nTesto.\n\n:::image{src="assets/a.svg" alt="A" caption="$\\nope$"}\n:::\n\nAltro.\n:::\n';
+    const config = { id: 'demo-book', title: 'Demo', subject: 'Fisica', chapters: [{ id: 'uno', file: 'a.md', number: 1 }] };
+    const { warnings } = core.validateBundle(config, { 'a.md': '## p1 | Uno\n\nTesto.\n' }, {}, { eserciziRaw });
+    assert.equal(warnings.filter((w) => w.includes('LaTeX')).length, 1);
   });
 
   it('keeps the formulas of a caption in the block the reader gets', () => {

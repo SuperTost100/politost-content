@@ -17,6 +17,7 @@ import {
   brokenImageLines,
   buildFormulaIndex,
   extractImageRefs,
+  processImageBlocks,
   findRefLinks,
   frontmatterSwallowsContent,
   hasExternalImageMarkdown,
@@ -207,7 +208,7 @@ const IMAGE_MARKERS = new RegExp(IMAGE_MARKER_SOURCE, 'gm');
 
 /** validateLatex for a text with image markers. A marker is JSON, which doubles the backslashes, so captions are checked as they are shown. */
 function validateContentLatex(content: string, context: string, findings: string[], cache: LatexCache): void {
-  validateLatex(content.replace(IMAGE_MARKERS, ''), context, findings, cache);
+  validateLatex(processImageBlocks(content).replace(IMAGE_MARKERS, ''), context, findings, cache);
   for (const { caption } of extractImageRefs(content)) {
     if (caption) validateLatex(caption, `${context}, didascalia`, findings, cache);
   }
