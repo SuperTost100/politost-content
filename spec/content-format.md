@@ -112,10 +112,11 @@ Vedi `politost-smartbook/src/content/esempio/` — libro dimostrativo integrato 
 
 ### Versioni
 
-Questo documento descrive il formato **1.5** (file `VERSION`, costante `CONTENT_FORMAT_VERSION` in content-core).
+Questo documento descrive il formato **1.6** (file `VERSION`, costante `CONTENT_FORMAT_VERSION` in content-core).
 
 | Versione | Cambiamenti |
 |----------|-------------|
+| 1.6 | Le [didascalie](#immagini) e i nomi delle [formule numerate](#formule-numerate) possono contenere formule tra `$` |
 | 1.5 | [Svolgimento degli esempi](#svolgimento-degli-esempi): un `:::example` può finire con un blocco `:::solution` che contiene la soluzione svolta, e il lettore lo mostra chiuso sotto l'enunciato. Un libro che lo usa dichiara `"specVersion": "1.5"` (nel profilo `ship` è un errore non farlo) e si pubblica solo dopo il lettore che lo conosce, perché un lettore 1.4 rifiuta il suo pacchetto `.ptsb` (vedi [Lettori più vecchi](#lettori-più-vecchi)). Un libro 1.4 resta valido senza modifiche |
 | 1.4 | Regole di validazione più strette, nessuna sintassi nuova: un blocco `:::image` va chiuso da `:::` sulla stessa riga o su quella dopo, il LaTeX tra `\(` `\)` e `\[` `\]` viene controllato come quello tra dollari, il frontmatter finisce a una riga che contiene solo `---`, e un file `.svg` deve essere un disegno semplice, senza script né risorse esterne (vedi [Immagini](#immagini)). Un libro 1.3 che il lettore mostrava correttamente resta valido senza modifiche, con due eccezioni: una riga del frontmatter che inizia con `## pN \|` o `:::` va tolta dal frontmatter, e un `.svg` che il controllo descritto in [Immagini](#immagini) rifiuta va riesportato come SVG semplice, anche se nessun capitolo lo usa |
 | 1.3 | [Blocchi](#blocchi-definizioni-teoremi-esempi) `:::definition`, `:::theorem`, `:::proof`, `:::example`, `:::mistake`, `:::remark` nei capitoli. Un libro che li usa dichiara `"specVersion": "1.3"`. Un libro 1.2 resta valido senza modifiche |
@@ -224,6 +225,7 @@ $$v = \frac{s}{t}$$
 - `id` = `capitolo.numero` (deve coincidere con `chapters[].number`)
 - Compare nel testo come `(2.1)`, nel formulario e nei riferimenti
 - `:::formula{…}` sta a inizio riga e il `:::` di chiusura sta da solo sulla sua riga
+- Dal formato 1.6 `label` può contenere formule tra `$`, come `label="Relazione tra $K_p$ e $K_c$"`. Il resto del nome è testo semplice. La graffa `}` chiude gli attributi, quindi la formula va scritta senza graffe: `$\mathbb R^3$`, non `$\mathbb{R}^3$`
 
 ### Riferimento hover
 
@@ -254,6 +256,10 @@ Solo file in `assets/`. Niente URL esterni.
 Formati: `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`.
 
 `:::image{…}` sta a inizio riga e gli attributi finiscono sulla stessa riga. Il `:::` di chiusura sta da solo sulla riga dopo, oppure sulla stessa riga dopo la graffa (`:::image{…} :::`). Un'immagine senza chiusura resta testo e il validatore la rifiuta.
+
+Dal formato 1.6 `caption` può contenere formule tra `$`, anche con le graffe: `caption="Fig. 2.1 — La secante per $\bar{x}$ e $x_0$"`. Il resto della didascalia è testo semplice, e `alt` lo è per intero.
+
+Un libro che usa formule nelle didascalie o nei nomi non deve dichiarare `specVersion` 1.6: un lettore più vecchio lo apre lo stesso e mostra i dollari, mentre con la 1.6 dichiarata non lo elencherebbe.
 
 Un file `.svg` deve essere un disegno semplice, perché un browser che lo apre come documento esegue gli script che contiene. Il validatore lo rifiuta se ha un `DOCTYPE`, un'istruzione `<?…?>` diversa da `<?xml …?>`, elementi che non disegnano (`script`, `foreignObject`, `a`, animazioni, elementi fuori dal namespace SVG), attributi `on…`, `href` che non cominciano con `#` (sulle `<image>` e sulle `<feImage>` è ammesso anche un `data:image/png`, `jpeg`, `webp` o `gif`), una barra rovesciata in un attributo o in uno `<style>`, oppure CSS con `@import`, `image-set(` o `url(…)` che non comincia con `#`. Il controllo vale per ogni SVG del pacchetto, anche per quelli che nessun capitolo usa. Per farlo content-core usa il `DOMParser` di `globalThis` o, se manca, quello di `globalThis.window`. In Node basta impostare `globalThis.window` con jsdom, lo stesso che serve a DOMPurify, oppure `globalThis.DOMParser`, e senza nessuno dei due ogni SVG viene rifiutato.
 

@@ -71,6 +71,13 @@ The same test file renders 48 hostile formulas (`tests/trustedMathAllowlist.ts`:
 
 To compare the two paths over real books, run `npm run test:corpus -- <folder>` on a folder with one folder per book, such as `books/` in politost-books. It renders every chapter text, exercise and numbered formula both ways and fails if the DOMs differ in anything but what DOMPurify drops from KaTeX's output, which it lists. On the books in politost-books at 90813a7 (27,868 HTML pieces), DOMPurify drops only MathML that screen readers read and nobody sees: the `linebreak` attribute of `<mspace>` (2 times) and `<mover>` or `<munder>` nested directly in `<mi>` or `<mo>` (15 times, as in `\overset{\mathrm{def}}{=}`). The trusted output keeps them as KaTeX wrote them. The visible formula comes from KaTeX's HTML part, which is identical on both paths.
 
+## Changes in 0.10.0
+
+- **Content format 1.6.** `CONTENT_FORMAT_VERSION` is `1.6`. The `caption` of an `:::image` and the `label` of a `:::formula` can hold formulas in dollars; the rest of them is plain text, as before. `parseContentBlocks` and `parseChapterMarkdown` still return the source, so an app has to render it with `renderTextWithMath`.
+- **Publish the reader first.** An older reader shows the dollars. A book that uses this doesn't have to declare `specVersion` 1.6, because a reader hides a catalog book that declares a newer format than its own.
+- New: `renderTextWithMath(text, { mathTrusted })` gives safe HTML for such a text, and `textWithMathToPlain(text)` gives its plain text for an accessible name. `renderNumberedFormulaHtml` renders the formulas of the name too.
+- `validateChapter` reports LaTeX that does not render in the name of a formula and in a caption. It used to check a caption with its backslashes doubled, so `$x^\alpha$` was an error and `$\nope$` passed.
+
 ## Changes in 0.9.1
 
 - **Open intervals before a link:** a `ref:` link's label no longer starts before a blank line or an image. The open bracket of `su ]0,1[` in a caption or an earlier paragraph used to take all the text up to the next link as its label.

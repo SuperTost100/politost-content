@@ -640,16 +640,35 @@ function boxContent(
   const solution = span.name === 'example' ? findExampleSolution(bodyLines, blanked.slice(span.open + 1, end)) : null;
   const title = span.attrs.title?.trim();
   return {
-    ...(title ? { title: [{ type: 'text' as const, html: latexInTextSafe(title, trusted) }] } : {}),
+    ...(title ? { title: [{ type: 'text' as const, html: renderTextWithMath(title, { mathTrusted: trusted }) }] } : {}),
     blocks: parse(0, solution ? solution.open : bodyLines.length),
     ...(solution ? { solution: { blocks: parse(solution.open + 1, solution.close) } } : {}),
   };
 }
 
-/** renderLatexInText, sanitized */
-function latexInTextSafe(text: string, trusted: boolean): string {
+/**
+ * A text that holds formulas and no other markup, as safe HTML: a figure caption, the name of a numbered formula, the title of
+ * a box.
+ */
+export function renderTextWithMath(text: string, options: RenderOptions = {}): string {
   const { text: slotted, slots } = extractMathSlots(text);
-  return safeHtml(escapeHtml(slotted), slots, trusted);
+  return slots.length ? safeHtml(escapeHtml(slotted), slots, options.mathTrusted === true) : escapeHtml(text);
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#x27': "'" };
+
+/** The same text without markup, for an accessible name: "$K_c$" gives "Kc". A formula with an error gives its source. */
+export function textWithMathToPlain(text: string): string {
+  const { text: slotted, slots } = extractMathSlots(text);
+  return slotted.replace(MATH_SLOT_RE, (_, idx) => {
+    const { html, error } = renderMathSlotChecked(slots[Number(idx)]);
+    const math = error ? undefined : /<math[^>]*>([\s\S]*)<annotation/.exec(html)?.[1];
+    if (math === undefined) return slots[Number(idx)].tex;
+    return math
+      .replace(/<[^>]*>/g, '')
+      .replace(/&(amp|lt|gt|quot|#x27);/g, (_e, name: string) => ENTITIES[name])
+      .replace(/[\u2061-\u2064]/g, '');
+  });
 }
 
 function parseFlowBlocks(content: string, trusted: boolean): ContentBlock[] {
