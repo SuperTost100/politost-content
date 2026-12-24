@@ -60,7 +60,8 @@ describe('formulas in captions and formula names', () => {
   it('reports LaTeX that does not render, in a name and in a caption', () => {
     const errors = (label: string, caption: string) => core.validateChapter(chapter(label, caption), 1).errors.filter((e) => e.includes('LaTeX'));
     assert.deepEqual(errors('Rotore in $\\mathbb R^3$', 'Fig. 1.1 — $\\bar{x}$ e $x^\\alpha$'), []);
-    assert.equal(errors('Nome $\\nope$', 'Fig. 1.1 — testo').length, 1);
+    assert.deepEqual(errors('Nome $\\nope$', 'Fig. 1.1 — testo'), []);
+    assert.equal(core.validateChapter(chapter('Nome $\\nope$', 'Fig. 1.1 — testo'), 1).warnings.filter((w) => w.includes('LaTeX')).length, 1);
     assert.equal(errors('Nome', 'Fig. 1.1 — $\\nope$').length, 1);
   });
 });

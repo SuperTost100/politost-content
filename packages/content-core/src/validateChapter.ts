@@ -445,7 +445,8 @@ function checkChapter(
     }
     if (latex) {
       validateLatex(f.latex, `Formula ${f.id}`, errors, latexCache);
-      validateLatex(f.label, `Nome della formula ${f.id}`, errors, latexCache);
+      // A warning: a book from before format 1.6 can have dollars in a name that were never a formula, and it has to open still.
+      validateLatex(f.label, `Nome della formula ${f.id}`, warnings, latexCache);
     }
   }
 

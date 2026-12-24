@@ -55,7 +55,7 @@ const book = readPtsb(bytes, undefined, { latex: false }); // only after the has
 
 ### Trusted math
 
-`parseContentBlocks`, `parseInlineSegments`, `renderInlineFragment`, `renderFormulaHtml` and `renderNumberedFormulaHtml` return sanitized HTML and take `RenderOptions` as their last argument. With `{ mathTrusted: true }`, a formula that KaTeX renders without an error goes into the HTML as KaTeX produced it, without DOMPurify. Everything else is sanitized exactly as before: Markdown text, raw HTML written in the content, box titles, link labels, formula labels and numbers, prose formulas (`\text{…}` alone) and formulas that fail. The default is `false`, and its output is byte for byte the same as 0.7.1. `renderLatexInText`, `renderFormulaLatex` and `renderDisplayTex` still return HTML that is not sanitized, whatever the caller trusts.
+`parseContentBlocks`, `parseInlineSegments`, `renderInlineFragment`, `renderFormulaHtml` and `renderNumberedFormulaHtml` return sanitized HTML and take `RenderOptions` as their last argument. With `{ mathTrusted: true }`, a formula that KaTeX renders without an error goes into the HTML as KaTeX produced it, without DOMPurify. Everything else is sanitized exactly as before: Markdown text, raw HTML written in the content, the text of box titles, link labels and formula labels (a formula inside one is a formula like any other), formula numbers, prose formulas (`\text{…}` alone) and formulas that fail. The default is `false`, and its output is byte for byte the same as 0.7.1. `renderLatexInText`, `renderFormulaLatex` and `renderDisplayTex` still return HTML that is not sanitized, whatever the caller trusts.
 
 DOMPurify spends most of its time on KaTeX's output, which is large: in the reader, skipping it for formulas took the print of the whole of Fisica 1 from 9.5 s to 5.9 s. Pass `mathTrusted: true` only for content whose source the app trusts, under the same rule as `latex: false`: a package whose bytes matched a hash published by a pipeline that ran the full validation, or content the app ships itself. A file opened from disk keeps the default.
 
@@ -74,9 +74,9 @@ To compare the two paths over real books, run `npm run test:corpus -- <folder>` 
 ## Changes in 0.10.0
 
 - **Content format 1.6.** `CONTENT_FORMAT_VERSION` is `1.6`. The `caption` of an `:::image` and the `label` of a `:::formula` can hold formulas in dollars; the rest of them is plain text, as before. `parseContentBlocks` and `parseChapterMarkdown` still return the source, so an app has to render it with `renderTextWithMath`.
-- **Publish the reader first.** An older reader shows the dollars. A book that uses this doesn't have to declare `specVersion` 1.6, because a reader hides a catalog book that declares a newer format than its own.
+- **Publish the reader first.** An older reader shows the dollars, and it can refuse the whole book: it checks a caption with its backslashes doubled, so `$v_\theta$` is an error there and `$v_{\theta}$` is not. A book that uses this should not declare `specVersion` 1.6, because a reader hides a catalog book that declares a newer format than its own.
 - New: `renderTextWithMath(text, { mathTrusted })` gives safe HTML for such a text, and `textWithMathToPlain(text)` gives its plain text for an accessible name. `renderNumberedFormulaHtml` renders the formulas of the name too.
-- `validateChapter` reports LaTeX that does not render in the name of a formula and in a caption. It used to check a caption with its backslashes doubled, so `$x^\alpha$` was an error and `$\nope$` passed.
+- `validateChapter` reports LaTeX that does not render, as an error in a caption and as a warning in the name of a formula, where an older book can have dollars that were never a formula. For a caption, it used to check a caption with its backslashes doubled, so `$x^\alpha$` was an error and `$\nope$` passed.
 
 ## Changes in 0.9.1
 
