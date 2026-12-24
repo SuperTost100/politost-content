@@ -49,6 +49,7 @@ describe('formulas in captions and formula names', () => {
       ['\\mathrm{SO}_4^{2-}', 'SO4^(2−)'],
       ['\\mathrm{Na}^+', 'Na^+'],
       ['\\mathrm{cm}^2', 'cm^2'],
+      ['{2\\mathrm{cm}}^2', '(2cm)^2'],
       ['{dx}^2', '(dx)^2'],
       ['{\\Delta x}^2', '(Δx)^2'],
       ["f'(x)", 'f′(x)'],

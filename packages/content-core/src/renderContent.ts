@@ -674,7 +674,7 @@ const MATHML_PARTS: Record<string, (parts: string[]) => string> = {
 };
 const group = (text = '') => ([...text.replaceAll('\u2061', '')].length > 1 ? `(${text})` : text);
 /** What a power applies to: a letter, a number, a function name, a unit or an ion needs no brackets. mathmlText ends the last three with U+2061. */
-const base = (text = '') => (/^(?:\p{L}\p{M}*|(?:\p{L}+\u2061|\p{N})+)$/u.test(text) ? text : group(text));
+const base = (text = '') => (/^(?:\p{L}\p{M}*|\p{N}+|\p{L}+\u2061(?:\p{L}+\u2061|\p{N})*)$/u.test(text) ? text : group(text));
 
 /** The text of KaTeX's MathML, which is well formed. */
 function mathmlText(mathml: string): string {
