@@ -37,6 +37,7 @@ describe('formulas in captions and formula names', () => {
     assert.equal(core.textWithMathToPlain('Rotto $\\nope$'), 'Rotto \\nope');
     assert.equal(core.textWithMathToPlain('$\\frac12$, $\\frac{a+b}{2}$, $\\sqrt{4}$, $\\sqrt[3]{x}$'), '1/2, (a+b)/2, √4, x^(1/3)');
     assert.equal(core.textWithMathToPlain('Norma in $\\mathbb R^3$ e $x_1^2$, $e^{-kt}$'), 'Norma in R^3 e x1^2, e^(−kt)');
+    assert.equal(core.textWithMathToPlain('$\\sqrt[1+2]{x}$, ${\\frac23}^2$, ${\\frac23}_1^2$, $(a+b)^2$, $\\sin^2 x$'), 'x^(1/(1+2)), (2/3)^2, (2/3)1^2, (a+b)^2, sin^2x');
   });
 
   it('survives the character that marks a formula inside the library', () => {
@@ -57,11 +58,13 @@ describe('formulas in captions and formula names', () => {
     assert.equal(image?.type === 'image' && image.caption, 'Fig. 1.1 — Al tendere di $\\bar{x}$ a $x_0$');
   });
 
-  it('reports LaTeX that does not render, in a name and in a caption', () => {
+  it('warns about LaTeX that does not render, in a name and in a caption, and keeps the book valid', () => {
+    const warnings = (label: string, caption: string) => core.validateChapter(chapter(label, caption), 1).warnings.filter((w) => w.includes('LaTeX'));
     const errors = (label: string, caption: string) => core.validateChapter(chapter(label, caption), 1).errors.filter((e) => e.includes('LaTeX'));
     assert.deepEqual(errors('Rotore in $\\mathbb R^3$', 'Fig. 1.1 — $\\bar{x}$ e $x^\\alpha$'), []);
     assert.deepEqual(errors('Nome $\\nope$', 'Fig. 1.1 — testo'), []);
-    assert.equal(core.validateChapter(chapter('Nome $\\nope$', 'Fig. 1.1 — testo'), 1).warnings.filter((w) => w.includes('LaTeX')).length, 1);
-    assert.equal(errors('Nome', 'Fig. 1.1 — $\\nope$').length, 1);
+    assert.equal(warnings('Nome $\\nope$', 'Fig. 1.1 — testo').length, 1);
+    assert.deepEqual(errors('Nome', 'Fig. 1.1 — $\\nope$'), []);
+    assert.equal(warnings('Nome', 'Fig. 1.1 — $\\nope$').length, 1);
   });
 });

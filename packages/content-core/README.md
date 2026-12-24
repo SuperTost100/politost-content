@@ -74,9 +74,9 @@ To compare the two paths over real books, run `npm run test:corpus -- <folder>` 
 ## Changes in 0.10.0
 
 - **Content format 1.6.** `CONTENT_FORMAT_VERSION` is `1.6`. The `caption` of an `:::image` and the `label` of a `:::formula` can hold formulas in dollars; the rest of them is plain text, as before. `parseContentBlocks` and `parseChapterMarkdown` still return the source, so an app has to render it with `renderTextWithMath`.
-- **Publish the reader first.** An older reader shows the dollars, and it can refuse the whole book: it checks a caption with its backslashes doubled, so `$v_\theta$` is an error there and `$v_{\theta}$` is not. A book that uses this should not declare `specVersion` 1.6, because a reader hides a catalog book that declares a newer format than its own.
+- **Publish the reader first.** An older reader shows the dollars, and it can refuse the whole book: it checks a caption with its backslashes doubled, so `$v_\theta$` is an error there and `$v_{\theta}$` is not. An environment such as `matrix` fails there too, so if a book has to open in an older reader, try it in that reader. A book that uses this should not declare `specVersion` 1.6, because a reader hides a catalog book that declares a newer format than its own.
 - New: `renderTextWithMath(text, { mathTrusted })` gives safe HTML for such a text, and `textWithMathToPlain(text)` gives its plain text for an accessible name. `renderNumberedFormulaHtml` renders the formulas of the name too.
-- `validateChapter` reports LaTeX that does not render, as an error in a caption and as a warning in the name of a formula, where an older book can have dollars that were never a formula. For a caption, it used to check a caption with its backslashes doubled, so `$x^\alpha$` was an error and `$\nope$` passed.
+- `validateChapter` warns about LaTeX that does not render in a caption or in the name of a formula. It isn't an error, because an older book can have dollars there that were never a formula, and `renderTextWithMath` shows them as they are written. Captions used to be checked with their backslashes doubled, so `$x^\alpha$` was an error and `$\nope$` passed.
 
 ## Changes in 0.9.1
 

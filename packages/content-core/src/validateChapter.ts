@@ -206,11 +206,14 @@ function validateLatex(latex: string, context: string, findings: string[], cache
 
 const IMAGE_MARKERS = new RegExp(IMAGE_MARKER_SOURCE, 'gm');
 
-/** validateLatex for a text with image markers. A marker is JSON, which doubles the backslashes, so captions are checked as they are shown. */
-function validateContentLatex(content: string, context: string, findings: string[], cache: LatexCache): void {
+/**
+ * validateLatex for a text with image markers. A marker is JSON, which doubles the backslashes, so captions are checked as they are shown.
+ * A caption only warns, like a formula's name: a book from before format 1.6 can have dollars there that were never a formula, and it has to open still.
+ */
+function validateContentLatex(content: string, context: string, findings: string[], warnings: string[], cache: LatexCache): void {
   validateLatex(processImageBlocks(content).replace(IMAGE_MARKERS, ''), context, findings, cache);
   for (const { caption } of extractImageRefs(content)) {
-    if (caption) validateLatex(caption, `${context}, didascalia`, findings, cache);
+    if (caption) validateLatex(caption, `${context}, didascalia`, warnings, cache);
   }
 }
 
@@ -404,7 +407,7 @@ function checkChapter(
     if (!/^p\d+$/.test(p.id)) {
       errors.push(`ID paragrafo non valido: ${p.id}`);
     }
-    if (latex) validateContentLatex(blankedContent[i], `Paragrafo ${p.id}`, errors, latexCache);
+    if (latex) validateContentLatex(blankedContent[i], `Paragrafo ${p.id}`, errors, warnings, latexCache);
   }
 
   validateImagesInContent(raw, 'Capitolo', errors, warnings, strict, availableAssets, blankedRaw);
@@ -575,7 +578,7 @@ function validateExerciseRefs(
         : bookParagraphs.get(Number(link.chapter))?.has(link.paragraph!) === true;
       if (!found) warnings.push(`${context}: link ref:${link.ref} senza destinazione`);
     }
-    if (latexCache) validateContentLatex(text, context, warnings, latexCache);
+    if (latexCache) validateContentLatex(text, context, warnings, warnings, latexCache);
   }
 }
 
