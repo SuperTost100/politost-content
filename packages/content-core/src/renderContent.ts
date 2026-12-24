@@ -672,14 +672,14 @@ const MATHML_PARTS: Record<string, (parts: string[]) => string> = {
   msubsup: ([a, i, n]) => `${base(a)}${i}^${group(n)}`,
 };
 const group = (text = '') => ([...text].length > 1 ? `(${text})` : text);
-/** What a power applies to: a word or number such as sin or 10 needs no brackets. */
-const base = (text = '') => (/^[\p{L}\p{M}\p{N}]*$/u.test(text) ? text : group(text));
+/** What a power applies to: a letter, a number or a function name, which KaTeX ends with U+2061, needs no brackets. */
+const base = (text = '') => (/^(?:\p{L}\p{M}*|\p{N}+|\p{L}+\u2061)$/u.test(text) ? text : group(text));
 
 /** The text of KaTeX's MathML, which is well formed. */
 function mathmlText(mathml: string): string {
   const open: { name: string; parts: string[] }[] = [{ name: '', parts: [] }];
   for (const [token, slash, name] of mathml.matchAll(/<(\/?)([a-z]+)[^>]*>|[^<]+/g)) {
-    if (name === undefined) open.at(-1)!.parts.push(token.replaceAll('\u2061', '')); // KaTeX's invisible mark after sin
+    if (name === undefined) open.at(-1)!.parts.push(token);
     else if (!slash) {
       if (!token.endsWith('/>')) open.push({ name, parts: [] });
     } else {
